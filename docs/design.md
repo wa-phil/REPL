@@ -18,27 +18,28 @@ iterate on their types without manually remembering invariants.
 
 The NuGet package produces a **single executable**, **`REPL`**. All of the functionality that
 the README's separate `REPLDef` concept described — grammar→graph→code — is contained inside
-`REPL` as its `grammar` and `generate` modes (see §3). There is no separate `REPLDef` binary.
+`REPL` as its `grammar` and `generate` modes. There is no separate `REPLDef` binary.
 
 ### Project layout
 
 ```
 REPL/
-├── REPL.sln            # solution at the repo root
+├── REPL.slnx           # solution at the repo root (.NET 10 native solution format)
 ├── src/
-│   ├── REPL.csproj     # single project; SDK core + attributes + REPL multi-mode exe + .targets
-│   │   ├── REPL.Core       #   canonical graph model, grammar model, code gen, validators
-│   │   ├── REPL.Attribute  #   attributes applied by consumers
-│   │   └── REPL exe        #   the multi-mode tool (grammar, generate, validate, interactive, inspect)
+│   └── REPL.csproj     # single project; SDK core + attributes + REPL multi-mode exe + .targets
+│       ├── REPL.Core/      #   canonical graph model, grammar model, code gen, validators
+│       ├── REPL.Attribute/ #   attributes applied by consumers
+│       └── Program.cs      #   the multi-mode tool (grammar, generate, validate, interactive, inspect)
 └── test/
     └── REPL.Tests.csproj
 ```
 
-- **`src/`** — all implementation code. The SDK lives here as one `.csproj`, composed of the
-  core library, the attribute library, and the `REPL` executable. The `.targets` build
-  integration lives alongside the project.
+- **`src/`** — all implementation code. The SDK lives here as one `.csproj`, organized into the
+  `REPL.Core` library (namespace `REPL.Core`), the attribute library (namespace `REPL.Attribute`),
+  and the `REPL` executable (`Program.cs`). The `.targets` build integration lives alongside the
+  project.
 - **`test/`** — all tests. One test project.
-- **`REPL.sln`** — at the repo root, references the project(s) in `src/`.
+- **`REPL.slnx`** — at the repo root, references the project(s) in `src/`.
 
 ## 3. CLI surface
 
@@ -52,8 +53,7 @@ REPL/
 | `REPL interactive` | Runtime REPL: loads the graph and drives the interactive experience. |
 | `REPL inspect`  | Non-interactive introspection/CRUD of flows and the graph. |
 
-`REPLDef` exposes the `grammar` and `generate` modes via the same shared core. Use
-`System.CommandLine` (add as a package dependency) for the CLI surface.
+Use `System.CommandLine` (added as a package dependency) for the CLI surface.
 
 ### Inputs and outputs
 
@@ -97,7 +97,7 @@ Attributes live in the package and are reflected over by `validate`:
 - Grammar annotations on types (nouns/verbs/records/enums) so reflection can reconstruct the
   grammar-derived graph.
 
-## 5. `REPL grammar` and `REPL generate` (REPLDef functionality)
+## 5. `REPL grammar` and `REPL generate` (former REPLDef functionality)
 
 ### 5.1 `REPL grammar`
 
@@ -239,5 +239,5 @@ UI (§11) is a parallel, independent track.
 ## 15. Open decisions
 
 - Grammar JSON schema details (§6).
-- Whether `REPLDef` should additionally accept a C# declarative grammar (currently JSON only).
+- Whether the `grammar` mode should additionally accept a C# declarative grammar (currently JSON only).
 - Exact `System.CommandLine` command/subcommand wiring and output formats.

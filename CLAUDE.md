@@ -4,22 +4,38 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-This repository currently contains only `README.md` and `.gitignore` — the C#/.NET 10 implementation
-does not exist yet. Nothing has been built, so there are no build/lint/test commands to run until source
-is added. The sections below capture the architecture and, critically, the **build-time enforced rules**
-that any implementation must satisfy.
+M0 skeleton is built. `REPL.slnx` at the repo root, implementation in `src/` (one `.csproj`), tests in
+`test/`. The `REPL` executable is a stub that dispatches to `grammar`, `generate`, `validate`,
+`interactive`, and `inspect` modes; real logic is added per the phases below.
 
 ## What this is
 
 A C# (.NET 10) REPL (Read, Evaluate, Print, Loop) SDK. It produces a **single** NuGet package that
-ships **two standalone executables**:
+ships **one executable, `REPL`** — a multi-mode tool. All of the functionality the README calls the
+separate `REPLDef` concept (grammar → type graph → generated code) lives inside `REPL` as the `grammar`
+and `generate` modes:
 
-- **`REPLDef`** — reads a typed *grammar* and produces a *type graph*. Bootstraps type graphs for new
-  projects.
-- **`REPL`** — reads a project's compiled assemblies via reflection and produces the type graph, and
+- **`REPL`** — reads a project's compiled assemblies via reflection, produces the type graph, and
   enforces the properties/rules below. Runs as a **post-compilation build step**; rule failures and
   property violations are **build errors**. This lets an agentic inner loop iterate on keeping all rules
   true without manual context management.
+
+## Commands (M0 skeleton)
+
+- **Build:** `dotnet build REPL.slnx`
+- **Test:** `dotnet test REPL.slnx`
+- **Run (stub):** `dotnet run --project src/REPL.csproj -- <mode> [options]`
+
+## Build order
+
+The type graph is the anchor. Build order (see `docs/plan.md` for full detail):
+
+1. **`src/REPL.Core`** — canonical graph model, grammar model, and the JSON grammar schema.
+2. **Reflection → type graph** — the build-time rule enforcement.
+3. **Code generation** — generated C# (commands, forms, flows, state, menus, history, tab completion).
+
+The graph model must be frozen before codegen; otherwise generated files must be rewritten when the
+graph shape changes.
 
 ## Core concepts (read README.md for full detail)
 
