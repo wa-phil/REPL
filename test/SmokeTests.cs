@@ -26,7 +26,7 @@ public class SmokeTests
         };
 
         using var process = Process.Start(startInfo);
-        ArgumentNullException.CheckNull(process);
+        ArgumentNullException.ThrowIfNull(process);
         var stdout = process.StandardOutput.ReadToEnd();
         process.WaitForExit(30_000);
 

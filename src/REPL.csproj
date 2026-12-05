@@ -10,5 +10,9 @@
     <Version>0.1.0</Version>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Include="..\MonoOptions\Mono.Options.cs" Link="MonoOptions\Mono.Options.cs" />
+  </ItemGroup>
+
 
 </Project>
