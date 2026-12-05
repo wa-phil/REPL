@@ -1,0 +1,30 @@
+using System.Text.Json.Serialization;
+
+namespace REPL.Core;
+
+/// <summary>
+/// A verb in the grammar: a method on a noun (its receiver), optionally with semantic
+/// aliases, plus its input and output parameters. Mirrors the draft shape in design §6.
+/// </summary>
+public sealed class GrammarVerb
+{
+    /// <summary>The verb's canonical name (the method name).</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    /// <summary>The noun (node) that receives this verb; the method's receiver type.</summary>
+    [JsonPropertyName("on")]
+    public string On { get; set; } = "";
+
+    /// <summary>Semantic aliases that also resolve to this verb.</summary>
+    [JsonPropertyName("aliases")]
+    public string[] Aliases { get; set; } = [];
+
+    /// <summary>Input parameters flowing into the verb.</summary>
+    [JsonPropertyName("inputs")]
+    public GrammarParameter[] Inputs { get; set; } = [];
+
+    /// <summary>Output parameters leaving the verb (return value and out parameters).</summary>
+    [JsonPropertyName("outputs")]
+    public GrammarParameter[] Outputs { get; set; } = [];
+}
