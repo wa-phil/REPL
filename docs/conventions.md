@@ -15,8 +15,10 @@ No `.cs` file may exceed 2000 lines.
 
 ## Comment budget
 
-Comments must never exceed 10% of a file's lines (including doc comments). Keep
-them tight and add-only: comments document *why* something is the way it is, not
-what the code already says.
+On any meaningful file or module, comments must never exceed 10% of the lines.
+Keep them tight and add-only: comments document *why* something is the way it
+is, not what the code already says. Doc-comment-only files (tiny enums, POCOs,
+interfaces) are exempt — the cap targets real modules where comments dilute the
+code.
 
 See [[CLAUDE.md]] for build-time rules and the overall structure of the SDK.
