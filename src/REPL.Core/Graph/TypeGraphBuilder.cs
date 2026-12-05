@@ -54,10 +54,38 @@ public sealed class TypeGraphBuilder
     /// <summary>Produces the immutable <see cref="TypeGraph"/>.</summary>
     public TypeGraph Build()
     {
+        // Nodes are sorted by name; edges within each node are sorted by (role, verb, target),
+        // matching <see cref="TypeGraphSerializer"/>'s deterministic wire order. Sorting here —
+        // not leaving emission order — is what lets the grammar-built and reflection-built graphs
+        // compare equal regardless of how each builder enumerated its verbs.
         var nodes = _in.Keys
             .OrderBy(k => k, StringComparer.Ordinal)
-            .Select(name => new TypeGraphNode(name, _in[name], _out[name]))
+            .Select(name => new TypeGraphNode(name, SortIn(_in[name]), SortOut(_out[name])))
             .ToArray();
         return new TypeGraph(nodes);
+    }
+
+    private static IReadOnlyList<TypeGraphEdge> SortIn(IReadOnlyList<TypeGraphEdge> edges) =>
+        edges.OrderBy(e => e, EdgeComparer.Ordinal).ToList();
+
+    private static IReadOnlyList<TypeGraphEdge> SortOut(IReadOnlyList<TypeGraphEdge> edges) =>
+        edges.OrderBy(e => e, EdgeComparer.Ordinal).ToList();
+
+    // Same (role, verb, target) order <see cref="TypeGraphSerializer"/> applies on the wire, so the
+    // in-memory graph and the serialized graph agree before the two builders are compared.
+    private sealed class EdgeComparer : IComparer<TypeGraphEdge>
+    {
+        public static readonly EdgeComparer Ordinal = new();
+
+        public int Compare(TypeGraphEdge? x, TypeGraphEdge? y)
+        {
+            if (x is null) return y is null ? 0 : -1;
+            if (y is null) return 1;
+            var roleCmp = x.Role.ToString().CompareTo(y.Role.ToString());
+            if (roleCmp != 0) return roleCmp;
+            var verbCmp = x.Verb.CompareTo(y.Verb);
+            if (verbCmp != 0) return verbCmp;
+            return x.Target.CompareTo(y.Target);
+        }
     }
 }
