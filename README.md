@@ -12,15 +12,23 @@ A C# implementation (.Net 10) of a REPL (Read, Evaluate, Print, Loop) library an
 * Tab Completion
 
 The REPL SDK produces a NuGet package that contains:
-* #REPLDef# - The REPL definition, which takes as input a typed grammar and produces a type graph.  This is used to bootstrap
-a type graph for new projects, and is built via the REPL SDK
-
 * #REPL# - The tool that reads assemblies from a project via reflection and produces the type graph, and is also
-responsible for enforcing properties and rules that enable features of a REPL to exist.  REPLGraph is to be used as part
+responsible for enforcing properties and rules that enable features of a REPL to exist.  #REPL# is to be used as part
 of a project's build system as a post-compilation step to enforce that various properties hold true.  Rule failures or
 property violations are then/therefore treated as build errors.  This enables agentic systems to, via a tight inner-loop,
-iterate on ensuring that all rules and property invariants hold true without having to rely on explicit context window
+iterate on ensuring that all rules and property invariants hold true without relying on explicit context window
 management on the part of a system's/project's maintainer.
+
+# REPL Tool #
+#REPL# is a single, multi-mode executable that consolidates the tooling that would otherwise be a separate
+"REPL Definition" tool:
+* `#REPL# grammar` - takes as input a typed grammar (JSON) and produces a type graph. This is used to bootstrap
+a type graph for new projects, and is built via the REPL SDK.
+* `#REPL# generate` - generates compilable C# from a grammar or type graph.
+* `#REPL# validate` - reads a project's compiled assembly, builds the type graph, and enforces the properties/rules.
+Exits non-zero (build error) on any violation.
+* `#REPL# interactive` - the runtime REPL that loads the type graph and drives the interactive experience.
+* `#REPL# inspect` - non-interactive introspection and CRUD of flows on the type graph.
 
 # Typed Grammar #
 The grammar defines the set of nouns and verbs that are used to construct other primitives.  Nouns form the basis of object 
@@ -97,9 +105,12 @@ human has to perform to achieve various ends.
 |------|---------|
 | [CLAUDE.md](CLAUDE.md) | Guidance for Claude Code when working with this repository (architecture, build-time rules). |
 | [README.md](README.md) | This document: feature overview and the core concepts behind the REPL SDK. |
+| [REPL.sln](REPL.sln) | Solution file at the repo root, referencing the project(s) in `src/`. |
 | [.gitignore](.gitignore) | Files and patterns to exclude from version control (build artifacts, IDE settings, secrets). |
 
 ## Sub-directories
 | Directory | Summary |
 |-----------|---------|
 | [docs/](docs/) | Design and planning documents. Contains `design.md` (implementation plan) and `README.md` (index of the documents). |
+| [src/](src/) | All implementation code: the REPL SDK core library, the attribute library, and the single `REPL` executable, plus the `.targets` build integration. |
+| [test/](test/) | All tests. |

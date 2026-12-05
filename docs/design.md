@@ -14,17 +14,31 @@ The SDK's value proposition: **a tight agentic inner loop**. Rule and property v
 surface as *build errors* via a post-compilation task, so a maintainer (or an AI agent) can
 iterate on their types without manually remembering invariants.
 
-## 2. Package and executables
+## 2. Executable and package
 
-The NuGet package contains **two executables**:
+The NuGet package produces a **single executable**, **`REPL`**. All of the functionality that
+the README's separate `REPLDef` concept described — grammar→graph→code — is contained inside
+`REPL` as its `grammar` and `generate` modes (see §3). There is no separate `REPLDef` binary.
 
-- **`REPLDef`** — the dedicated grammar→graph→code tool.
-- **`REPL`** — the multi-mode entrypoint (below).
+### Project layout
 
-`REPLDef`'s functionality is a **subset of `REPL`'s modes**. Both executables share the same
-core graph engine, so grammar parsing, graph construction, code generation, validation, and
-state models are implemented once and reused. `REPLDef` is effectively a thin wrapper around
-the grammar + generate modes of the shared core.
+```
+REPL/
+├── REPL.sln            # solution at the repo root
+├── src/
+│   ├── REPL.csproj     # single project; SDK core + attributes + REPL multi-mode exe + .targets
+│   │   ├── REPL.Core       #   canonical graph model, grammar model, code gen, validators
+│   │   ├── REPL.Attribute  #   attributes applied by consumers
+│   │   └── REPL exe        #   the multi-mode tool (grammar, generate, validate, interactive, inspect)
+└── test/
+    └── REPL.Tests.csproj
+```
+
+- **`src/`** — all implementation code. The SDK lives here as one `.csproj`, composed of the
+  core library, the attribute library, and the `REPL` executable. The `.targets` build
+  integration lives alongside the project.
+- **`test/`** — all tests. One test project.
+- **`REPL.sln`** — at the repo root, references the project(s) in `src/`.
 
 ## 3. CLI surface
 
