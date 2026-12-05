@@ -54,9 +54,10 @@ public sealed class TypeGraphBuilder
     /// <summary>Produces the immutable <see cref="TypeGraph"/>.</summary>
     public TypeGraph Build()
     {
-        var nodes = new List<TypeGraphNode>(_in.Count);
-        foreach (var name in _in.Keys.OrderBy(k => k, StringComparer.Ordinal))
-            nodes.Add(new TypeGraphNode(name, _in[name], _out[name]));
+        var nodes = _in.Keys
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .Select(name => new TypeGraphNode(name, _in[name], _out[name]))
+            .ToArray();
         return new TypeGraph(nodes);
     }
 }

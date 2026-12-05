@@ -27,12 +27,12 @@ public static class TypeGraphSerializer
     /// <summary>Serializes a graph to deterministic JSON.</summary>
     public static string Serialize(TypeGraph graph)
     {
-        var root = new JsonObject { ["nodes"] = new JsonArray() };
-        var nodes = (root["nodes"] as JsonArray)!;
-
-        foreach (var node in graph.Nodes.OrderBy(n => n.Name, StringComparer.Ordinal))
-            nodes.Add(SerializeNode(node));
-
+        var root = new JsonObject
+        {
+            ["nodes"] = new JsonArray(
+                graph.Nodes.OrderBy(n => n.Name, StringComparer.Ordinal)
+                    .Select(SerializeNode).ToArray()),
+        };
         return root.ToJsonString(Options);
     }
 
@@ -40,12 +40,9 @@ public static class TypeGraphSerializer
     public static TypeGraph Deserialize(string json)
     {
         using var doc = JsonDocument.Parse(json);
-        var nodes = new List<TypeGraphNode>();
+        List<TypeGraphNode> nodes = new();
         if (doc.RootElement.TryGetProperty("nodes", out var edgesElement))
-        {
-            foreach (var nodeElement in edgesElement.EnumerateArray())
-                nodes.Add(DeserializeNode(nodeElement));
-        }
+            nodes = edgesElement.EnumerateArray().Select(DeserializeNode).ToList();
         return new TypeGraph(nodes);
     }
 
@@ -54,11 +51,10 @@ public static class TypeGraphSerializer
         var obj = new JsonObject
         {
             ["name"] = node.Name,
-            ["edges"] = new JsonArray(),
+            ["edges"] = new JsonArray(node.AllEdges
+                .OrderBy(e => e, EdgeComparer.Ordinal)
+                .Select(SerializeEdge).ToArray()),
         };
-        var edges = (obj["edges"] as JsonArray)!;
-        foreach (var edge in node.AllEdges.OrderBy(e => e, EdgeComparer.Ordinal))
-            edges.Add(SerializeEdge(edge));
         return obj;
     }
 
@@ -69,29 +65,30 @@ public static class TypeGraphSerializer
         ["verb"] = edge.Verb,
     };
 
+    private static TypeGraphEdge DeserializeEdge(JsonElement element)
+    {
+        var role = RoleFromName(element.GetProperty("role").GetString()
+            ?? throw new JsonException("Edge is missing a string \"role\"."));
+        var target = element.GetProperty("target").GetString()
+            ?? throw new JsonException("Edge is missing a string \"target\".");
+        var verb = element.GetProperty("verb").GetString()
+            ?? throw new JsonException("Edge is missing a string \"verb\".");
+        return new TypeGraphEdge(role, verb, target);
+    }
+
     private static TypeGraphNode DeserializeNode(JsonElement element)
     {
         var name = element.GetProperty("name").GetString()
             ?? throw new JsonException("Node is missing a string \"name\".");
 
-        var incoming = new List<TypeGraphEdge>();
-        var outgoing = new List<TypeGraphEdge>();
-        if (element.TryGetProperty("edges", out var edgesElement))
-        {
-            foreach (var e in edgesElement.EnumerateArray())
-            {
-                var role = RoleFromName(e.GetProperty("role").GetString()
-                    ?? throw new JsonException("Edge is missing a string \"role\"."));
-                var target = e.GetProperty("target").GetString()
-                    ?? throw new JsonException("Edge is missing a string \"target\".");
-                var verb = e.GetProperty("verb").GetString()
-                    ?? throw new JsonException("Edge is missing a string \"verb\".");
-                if (role == TypeGraphRole.Input)
-                    incoming.Add(new TypeGraphEdge(role, verb, target));
-                else
-                    outgoing.Add(new TypeGraphEdge(role, verb, target));
-            }
-        }
+        var incoming = element.TryGetProperty("edges", out var edgesElement)
+            ? edgesElement.EnumerateArray().Select(DeserializeEdge)
+                .Where(e => e.Role == TypeGraphRole.Input).ToArray()
+            : Array.Empty<TypeGraphEdge>();
+        var outgoing = element.TryGetProperty("edges", out var edgesElement2)
+            ? edgesElement2.EnumerateArray().Select(DeserializeEdge)
+                .Where(e => e.Role != TypeGraphRole.Input).ToArray()
+            : Array.Empty<TypeGraphEdge>();
         return new TypeGraphNode(name, incoming, outgoing);
     }
 

@@ -25,29 +25,19 @@ public sealed class TypeGraph : IEquatable<TypeGraph>
     /// </summary>
     public TypeGraphNode? NodeByName(string name)
     {
-        foreach (var n in Nodes)
-            if (n.Name == name) return n;
-        return null;
+        return Nodes.FirstOrDefault(n => n.Name == name);
     }
 
     public bool Equals(TypeGraph? other)
     {
         if (other is null) return false;
         if (Nodes.Count != other.Nodes.Count) return false;
-        for (int i = 0; i < Nodes.Count; i++)
-            if (!Nodes[i].Equals(other.Nodes[i])) return false;
-        return true;
+        return Nodes.SequenceEqual(other.Nodes);
     }
 
     public override bool Equals(object? obj) => Equals(obj as TypeGraph);
 
-    public override int GetHashCode()
-    {
-        var hc = new HashCode();
-        hc.Add(Nodes.Count);
-        foreach (var n in Nodes) hc.Add(n);
-        return hc.ToHashCode();
-    }
+    public override int GetHashCode() => Nodes.Aggregate(0, (h, n) => HashCode.Combine(h, n));
 
     public override string ToString() => $"TypeGraph({Nodes.Count} nodes)";
 }

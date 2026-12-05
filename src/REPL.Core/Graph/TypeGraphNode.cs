@@ -38,23 +38,13 @@ public sealed class TypeGraphNode : IEquatable<TypeGraphNode>
         if (Name != other.Name) return false;
         if (InEdges.Count != other.InEdges.Count) return false;
         if (OutEdges.Count != other.OutEdges.Count) return false;
-        for (int i = 0; i < InEdges.Count; i++)
-            if (!InEdges[i].Equals(other.InEdges[i])) return false;
-        for (int i = 0; i < OutEdges.Count; i++)
-            if (!OutEdges[i].Equals(other.OutEdges[i])) return false;
-        return true;
+        return InEdges.SequenceEqual(other.InEdges) && OutEdges.SequenceEqual(other.OutEdges);
     }
 
     public override bool Equals(object? obj) => Equals(obj as TypeGraphNode);
 
-    public override int GetHashCode()
-    {
-        var hc = new HashCode();
-        hc.Add(Name);
-        foreach (var e in InEdges) hc.Add(e);
-        foreach (var e in OutEdges) hc.Add(e);
-        return hc.ToHashCode();
-    }
+    public override int GetHashCode() =>
+        InEdges.Aggregate(HashCode.Combine(Name), (h, e) => HashCode.Combine(h, e));
 
     public override string ToString() => $"{Name}  in[{InEdges.Count}] out[{OutEdges.Count}]";
 }
