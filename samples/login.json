@@ -1,0 +1,33 @@
+{
+  "nouns": ["User", "Session"],
+  "verbs": [
+    {
+      "name": "Login",
+      "aliases": ["SignIn"],
+      "on": "User",
+      "inputs": [ { "name": "creds", "type": "Credentials" } ],
+      "outputs": [ { "name": "session", "type": "Session", "returns": true } ]
+    },
+    {
+      "name": "WhoAmI",
+      "on": "User",
+      "inputs": [],
+      "outputs": [ { "name": "result", "type": "Credentials", "returns": true } ]
+    },
+    {
+      "name": "Save",
+      "on": "Session",
+      "inputs": [ { "name": "data", "type": "Session" } ],
+      "outputs": [
+        { "name": "ok", "type": "bool", "out": true },
+        { "name": "id", "type": "Token", "returns": true }
+      ]
+    }
+  ],
+  "records": [
+    { "name": "Credentials", "fields": [ { "name": "token", "type": "Token" } ] },
+    { "name": "Session", "fields": [] },
+    { "name": "Token", "fields": [] }
+  ],
+  "enums": [ { "name": "Role", "values": [ "Admin", "Member" ] } ]
+}

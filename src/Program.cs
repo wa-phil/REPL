@@ -1,7 +1,7 @@
 ﻿// REPL SDK — M0 skeleton.
 //
 // Single multi-mode executable. Modes: grammar, generate, validate, interactive, inspect.
-// Each mode is currently a stub that reports intent; real logic is added in M1+.
+// Grammar mode is implemented (M2); the others remain stubs that report intent until their phase.
 //
 // All command-line parsing is delegated to the vendored Mono.Options library
 // (src/MonoOptions/Mono.Options.cs): the first leftover (non-option) argument
@@ -13,6 +13,7 @@
 
 using System;
 using Mono.Options;
+using REPL.Core;
 
 class Program
 {
@@ -30,6 +31,38 @@ class Program
 
     static void Stub(string mode, string step, string detail) =>
         Console.WriteLine($"[stub] {mode}: {detail}  ({step})");
+
+    static int GrammarCommand()
+    {
+        if (string.IsNullOrEmpty(grammar) || string.IsNullOrEmpty(outPath))
+        {
+            Console.Error.WriteLine("grammar mode requires --grammar <file> and --out <file>.");
+            return 2;
+        }
+
+        if (!File.Exists(grammar))
+        {
+            Console.Error.WriteLine($"Grammar file not found: {grammar}");
+            return 2;
+        }
+
+        var grammarFile = GrammaticalFile.Deserialize(File.ReadAllText(grammar));
+        var graph = GrammarGraphBuilder.Build(grammarFile);
+        var json = TypeGraphSerializer.Serialize(graph);
+        WriteGraphArtifact(outPath, json);
+
+        Console.WriteLine($"REPL grammar: {graph.Nodes.Count} nodes — wrote {outPath}");
+        return 0;
+    }
+
+    static void WriteGraphArtifact(string outPath, string json)
+    {
+        if (!outPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            outPath = Path.Combine(outPath, "graph.json");
+        var dir = Path.GetDirectoryName(outPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(outPath, json);
+    }
 
     static int Main(string[] args)
     {
@@ -54,8 +87,7 @@ class Program
         switch (command)
         {
             case "grammar":
-                Stub("grammar", "M2", $"--grammar {grammar} --out {outPath}");
-                break;
+                return GrammarCommand();
             case "generate":
                 Stub("generate", "M4", $"--grammar {grammar} --graph {graph} --out {outPath}");
                 break;
