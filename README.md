@@ -91,3 +91,15 @@ History of previously typed commands / text is available at all times via the up
 # Tab Completion #
 Known/defined nouns/verbs/types/commands, etc. will be reachable via tab completion to reduce the amount of typing that a
 human has to perform to achieve various ends.
+
+# Project Layout #
+| File | Summary |
+|------|---------|
+| [CLAUDE.md](CLAUDE.md) | Guidance for Claude Code when working with this repository (architecture, build-time rules). |
+| [README.md](README.md) | This document: feature overview and the core concepts behind the REPL SDK. |
+| [.gitignore](.gitignore) | Files and patterns to exclude from version control (build artifacts, IDE settings, secrets). |
+
+## Sub-directories
+| Directory | Summary |
+|-----------|---------|
+| [docs/](docs/) | Design and planning documents. Contains `design.md` (implementation plan) and `README.md` (index of the documents). |

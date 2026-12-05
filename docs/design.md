@@ -1,0 +1,229 @@
+# REPL SDK — Implementation Design
+
+> Implementation plan for the REPL SDK. Not the final architecture; evolve it as the
+> design and implementation mature.
+
+## 1. Purpose
+
+A C# (.NET 10) REPL (Read, Evaluate, Print, Loop) SDK. It ships a single NuGet package
+that contains the SDK core plus the `REPL` executable, and it produces a **canonical type
+graph** that powers typed grammars, reflection-based validation, and an interactive terminal
+experience.
+
+The SDK's value proposition: **a tight agentic inner loop**. Rule and property violations
+surface as *build errors* via a post-compilation task, so a maintainer (or an AI agent) can
+iterate on their types without manually remembering invariants.
+
+## 2. Package and executables
+
+The NuGet package contains **two executables**:
+
+- **`REPLDef`** — the dedicated grammar→graph→code tool.
+- **`REPL`** — the multi-mode entrypoint (below).
+
+`REPLDef`'s functionality is a **subset of `REPL`'s modes**. Both executables share the same
+core graph engine, so grammar parsing, graph construction, code generation, validation, and
+state models are implemented once and reused. `REPLDef` is effectively a thin wrapper around
+the grammar + generate modes of the shared core.
+
+## 3. CLI surface
+
+`REPL` is a single, multi-mode executable. Entrypoints:
+
+| Mode | Purpose |
+|------|---------|
+| `REPL grammar`  | Read a typed grammar (JSON) and produce the canonical type graph. |
+| `REPL generate` | Generate compilable C# from a grammar/type graph. |
+| `REPL validate` | Read a project's compiled assembly via reflection, build the graph, and enforce rules. Exits non-zero (build error) on violation. |
+| `REPL interactive` | Runtime REPL: loads the graph and drives the interactive experience. |
+| `REPL inspect`  | Non-interactive introspection/CRUD of flows and the graph. |
+
+`REPLDef` exposes the `grammar` and `generate` modes via the same shared core. Use
+`System.CommandLine` (add as a package dependency) for the CLI surface.
+
+### Inputs and outputs
+
+- **Grammar** — **JSON** (confirmed). Agentic-editable, human-inspectable, diffable across
+  builds. See §6 for the schema.
+- **Type graph** — JSON artifact produced by both `grammar` and `validate`; reused by
+  `generate`, `interactive`, and `inspect`.
+- **Generated code** — compilable C# emitted by `generate` (see §7).
+
+## 4. Core library (`REPL.Core`)
+
+Build this first — everything depends on a single canonical graph model.
+
+### 4.1 Canonical type graph
+
+A directed graph with one node per user-defined type:
+
+- **Node** — one per user-defined type; carries the `System.Type` and its grammar annotations.
+- **Incoming edge** — the tuple `(Verb, input-parameter-node)`.
+- **Outgoing edge** — the tuple `(Verb, return-type-node)` OR `(Verb, out-parameter-node)`.
+
+Serialize this graph as JSON so the grammar-built graph and the reflection-built graph are
+**structurally identical**. Provide deterministic serialization and a strong equality/hash so
+tests can assert the two graphs are equal. This fidelity is the linchpin of the whole SDK
+(see §11).
+
+### 4.2 Grammar model
+
+`Noun`, `Verb` (with semantic aliases), `Record` (immutable tuple), `SumType`/`Enum`.
+
+### 4.3 Attribute library (consumers apply these)
+
+Attributes live in the package and are reflected over by `validate`:
+
+- `[Command]` — method is a user-exposed command.
+- `[FlowStart]` / `[FlowTail]` — head node+method and tail (type or method).
+- `[StateSingleton]` / `[StateFlowContext(Flow)]` — mutually exclusive; multi-flow context
+  must name each flow.
+- `[Form]`, `[RegexConstraint]` (field-level syntactic rules),
+  `[SemanticValidation(typeof(T), "Method")]` (field-level semantic validation).
+- Grammar annotations on types (nouns/verbs/records/enums) so reflection can reconstruct the
+  grammar-derived graph.
+
+## 5. `REPL grammar` and `REPL generate` (REPLDef functionality)
+
+### 5.1 `REPL grammar`
+
+Input: a JSON grammar (`--grammar file.json`). Parses it and builds the canonical type graph.
+Emits the serialized graph artifact (`--out graph.json`) so downstream modes consume it.
+
+### 5.2 `REPL generate`
+
+Input: a grammar or graph artifact. Emits **compilable C#** for the graph-driven features:
+
+- command dispatchers,
+- form-field metadata,
+- flow scaffolding,
+- tab-completion catalogs.
+
+The generated code must be **compileable and attribute-annotated**, so the consumer's later
+`validate` step has real types to reflect over, and so the reflection-built graph matches the
+grammar-built graph (§11).
+
+Scaffold mode (`--scaffold <name>`) can emit a starter grammar plus minimal types.
+
+## 6. Grammar JSON schema (to be finalized)
+
+Grammar is JSON. A draft shape:
+
+```json
+{
+  "nouns": ["User", "Session"],
+  "verbs": [
+    { "name": "Login", "aliases": ["SignIn"],
+      "on": "User",
+      "inputs": [ { "name": "creds", "type": "Credentials" } ],
+      "outputs": [ { "name": "session", "type": "Session" } ] }
+  ],
+  "records": [ { "name": "Credentials", "fields": [ ... ] } ],
+  "enums": [ { "name": "Role", "values": ["Admin", "Member"] } ]
+}
+```
+
+Refine with: required fields, enum options, aliases, and any flow/state annotations that live
+in the grammar vs. in source attributes.
+
+## 7. Validation engine (`REPL validate`)
+
+Validators run in build mode; each violation is a **build error** (exit non-zero). Run in the
+order below so errors compound usefully.
+
+1. **Commands** — every input/output/return type is a built-in/library type or a node covered
+   by the type graph.
+2. **Flows** — for each `[FlowStart]/[FlowTail]` pair, compute the minimal path (shortest walk)
+   over outgoing edges from head+method to tail. Every **interstitial node** on the path must
+   be **implemented and reachable**. On violation, collect the missing types/methods and report
+   them **topologically sorted head→tail, per flow**. (This matches the README contract
+   exactly.)
+3. **State** — singleton vs. flow-context exclusivity; multi-flow context nodes must name every
+   flow; non-singleton state nodes must be immutable records (mutation methods must return a
+   new instance).
+4. **Forms** — record fields expose regex constraints and callable semantic-validation methods.
+
+Each validator returns structured violations (flow id, missing nodes/methods, topological
+order) so the printer formats them identically to the README's contract.
+
+## 8. `REPL interactive` (runtime)
+
+Loads the graph (from a graph artifact or the assembly) and drives the interactive experience:
+
+- presents commands from the graph,
+- **menus** over sum types/enums/values lists (type-filtered, backspace to remove,
+  cursor up/down selection with color inversion, Enter = choose, ESC = cancel, optional
+  space-bar preview action, scroll-overflow indicators, `# available (# filtered)` counts,
+  row truncation with `…`),
+- **forms** for record input with field-typed constraints,
+- **history** via up/down,
+- **tab completion** over nouns/verbs/types/commands,
+- **state** (singletons + flow context) and **flow** introspection/CRUD (§9).
+
+## 9. `REPL inspect`
+
+Non-interactive introspection and CRUD of flows and the graph. Reads a graph artifact or
+assembly and reports flows, paths, and graph structure in a machine- or human-readable form.
+
+## 10. Build integration (post-compilation task)
+
+Standard .NET pattern — no custom MSBuild:
+
+- Package ships a `.targets` that adds a `<Target AfterTargets="Compile">` invoking
+  `REPL validate $(TargetPath)` with the consumer's config.
+- `REPL` exiting non-zero fails the build → rule violations surface as errors → tight agentic
+  inner loop.
+- Bound the reflection pass (assembly-size limit, timeout) to avoid slow/hanging builds.
+
+## 11. Terminal UI framework (runtime)
+
+The largest and most platform-risky surface.
+
+- **Raw terminal mode** — wrap cross-platform raw mode (`ioctl TCSA` on Unix,
+  `SetConsoleMode` on Windows) behind a `Terminal` abstraction with a graceful fallback to
+  line-input when raw mode is unavailable.
+- **Rendering** — ANSI escapes; implement the menu/form behaviors above.
+- **Testing** — unit-test the *logic* (filtering, selection wrap, truncation, completion
+  matches) separately from ANSI output so it runs without a real TTY.
+
+## 12. Phased roadmap
+
+| Phase | Deliverable | Verified by |
+|-------|-------------|-------------|
+| 0 | Core `TypeGraph` + grammar model + JSON schema + equality | spec- and reflection-built graphs are equal in tests |
+| 1 | `REPL grammar` → graph artifact | end-to-end graph from JSON |
+| 2 | `REPL generate` → compilable C# | generated code compiles and reflects back to the same graph |
+| 3 | `REPL validate` engine (commands → flows → state → forms), each a build error | all four validators + topologically-sorted flow errors |
+| 4 | Build integration `.targets` | `REPL validate` fails a deliberately-broken sample project |
+| 5 | Terminal UI: abstraction, then commands → menus → forms → history → tab-completion → state/flows | smoke test each in a pseudo-TTY |
+| 6 | `REPL inspect`, sample consumer project, full test suite, NuGet packaging | example builds and validates green |
+
+**Priority order:** 0 → 1 → 2 → 3 → 4 first (the validation core is the value proposition).
+UI (§11) is a parallel, independent track.
+
+## 13. Testing strategy
+
+- **Unit:** graph construction equality, every validator, flow topological sort, terminal
+  logic (filter/select/truncate/complete), JSON round-trip.
+- **Integration:** a sample consumer project that is correct (`validate` passes) and one that
+  violates each rule (`validate` fails with the expected error); run `REPL validate`
+  end-to-end.
+- **Example project:** JSON grammar → `REPL grammar` → generated types → `REPL validate` →
+  `REPL interactive` session.
+
+## 14. Highest-risk areas
+
+1. **Reflection graph fidelity** — capture verbs, params, out params, aliases, and attributes
+   exactly. Mitigate: §12 Phase 0 tests spec-vs-reflection equality early.
+2. **Flow reachability + topological error ordering** — the algorithm and error format are
+   precisely specified; unit-test BFS/topological sort hard.
+3. **Cross-platform raw terminal mode** — biggest portability risk; isolate behind the
+   `Terminal` abstraction with a non-raw fallback.
+4. **Build-integration reliability** — ensure errors actually fail the build across
+   `dotnet build`/`dotnet test`; keep the task fast and bounded.
+
+## 15. Open decisions
+
+- Grammar JSON schema details (§6).
+- Whether `REPLDef` should additionally accept a C# declarative grammar (currently JSON only).
+- Exact `System.CommandLine` command/subcommand wiring and output formats.
