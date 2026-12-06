@@ -1,0 +1,131 @@
+# REPL SDK: evaluation and recommended course changes
+
+## Context
+You asked for an evaluation of the recorded plan (`docs/plan.md`, `docs/design.md`, `CLAUDE.md`), the git history and the progress so far. You also asked which changes would get this implemented correctly, with high validation, in reasonable time. This is a read-only review. I did not run `dotnet build` or `dotnet test`, because plan mode bars it. "M0–M3 green" was confirmed at Step 0: 10 tests pass; running `dotnet test REPL.slnx` is step 0.
+
+## Verdict
+The plan's shape is sound. The value proposition is build-time validation, so validators come first and the terminal UI is independent. The build order anchored on the graph is also right.
+
+Progress is real but thinner than the plan says. About 650 LOC and 10 tests exist, covering M0–M3. All 10 tests exercise one 3-verb toy subject. The plan treats the graph model as frozen after M1–M3, and it isn't. The sections below show why, and the fix has to come before M4 and M5. If you do that fix and build a walking skeleton of the build integration early, the remaining work is well-scoped.
+
+## Findings (all verified by reading the code)
+
+1. **The graph model can't be frozen yet.**
+   - `TypeGraphNode` and `TypeGraphEdge` carry only `(name, role, verb, target)`.
+   - They have no node kind (noun, record or enum), no record fields, no enum values, and no aliases or parameter names/order.
+   - They have no annotations (command, flow head/tail, state, form regex, semantic validator).
+   - M4 (codegen) and M5 (validators) need all of these. If codegen is built on this model, its output gets rewritten, which is the exact failure `plan.md` §4 says to avoid.
+   - Everything in `GrammarField`, `GrammarVerb.Aliases` and `GrammarEnum.Values` is parsed and then discarded by `GrammarGraphBuilder`.
+
+2. **The equivalence proof is weak.**
+   - `test/ReflectionSubject.cs` declares `Credentials(Token Token)`, but the test grammar says `"fields": []`.
+   - The graph can't see the difference, so the test passes without proving the two builders agree on records.
+   - Both sides are hand-written to match each other. There is also no negative test: a mutated subject must make the graphs differ.
+
+3. **The attribute library does not exist.**
+   - `design.md` §4.3 and `plan.md` M2 call for `REPL.Attribute`, but there isn't one.
+   - `ReflectionGraphBuilder` picks nodes by namespace string and treats every public instance method as a verb.
+   - That contradicts the attribute-based design in `CLAUDE.md`.
+   - It also mishandles overloads (the graph has no way to tell them apart), generic, array and nullable types (names come from `Type.Name`), hand-written property getters, and static methods.
+   - Without attributes, flows, state and commands can't be expressed at all. That is the whole product.
+
+4. **"Implemented and reachable" has no definition.**
+   - A compiled assembly can't reference a type that doesn't exist, so a missing interstitial type is invisible to reflection alone.
+   - The rule only works as *expected graph versus actual graph*. The expected graph comes from the grammar or a declared flow (A.B → C). The actual graph comes from reflection.
+   - The validator's input contract, and the "incomplete implementation" error, depend on this. It is flagged as Decision 1 below.
+
+5. **Unverified assumptions in the riskiest area (build integration).**
+   - **Attribute assembly:** the single `REPL.csproj` is an `Exe`. Consumers must compile against the attribute types, and referencing an exe from a consumer is awkward. Whether one project can ship both the attribute assembly and the tool is untested.
+   - **Assembly loading:** `validate` has to load a foreign compiled assembly. `Assembly.LoadFrom` locks files and fails on dependency and version mismatch. `MetadataLoadContext` is the usual answer, but then the `typeof(X) ==` checks in `ReflectionGraphBuilder` and the planned attribute checks must become name-based.
+   - **Target timing:** `design.md` §10's `AfterTargets="Compile"` fires before the assembly is copied to the output directory, so the hook point needs care.
+   - Both assumptions surface at M6. The plan should test them much earlier.
+
+6. **Smaller correctness and validation gaps.**
+   - The grammar builder does no semantic checks: it doesn't catch dangling type references, duplicate verbs or names, or a bare output that silently becomes an Input edge. `samples/login.json` itself declares `Session` as both noun and record.
+   - `SmokeTests` hardcodes `bin/Debug/net10.0/REPL.dll` and depends on a prior build. `Deserialize_GrammarFile_RoundTripsEqual` doesn't round-trip. The CLI has no tests for exit codes.
+   - The conventions (no `for`/`foreach`, 10% comment budget, 2000-line cap) are declared in `docs/conventions.md` but not enforced anywhere. `TypeGraphBuilder` already carries heavy doc-comments, and the `foreach` ban is a prime violation of its own convention.
+
+7. **Docs drift.**
+   - `design.md` says `System.CommandLine` but the code vendors `Mono.Options`.
+   - `README.md` references `REPL.sln`, but the file is `REPL.slnx`.
+   - `CLAUDE.md` still says "M0 skeleton is built".
+   - `design.md` §12 cites "§11" as the equivalence section, but §11 is the terminal UI.
+   - `src/README.md` says Mono.Options lives under `REPL.Core`.
+   - `Program.cs` points at the wrong Mono.Options path.
+   - `plan.md` still shows the milestone ordering as unreviewed.
+
+## Recommended changes, in order
+
+**Step 0. Baseline.** Run `dotnet build REPL.slnx && dotnet test REPL.slnx`. Fix the `SmokeTests` path (make the test project reference the exe project's output instead of hardcoding it). Commit the result as the baseline.
+
+**Step 1. Reopen the graph model (do before any codegen).**
+- Give verbs first-class status: ordered, named parameters, aliases, and method vs static.
+- Add node kind (noun, record, enum), record fields (name, type, regex, validator), and enum values.
+- Add a generic annotations bag (command, flow head/tail, state kind with flow names).
+- Widen equality and the serializer to cover all of it, and keep determinism.
+- Update `GrammarGraphBuilder` and `ReflectionGraphBuilder` together, and add the canonical type-name function (generics, arrays, nullable) in one place.
+- Gate: the equivalence test must fail when a field, alias or enum value differs.
+
+**Step 1b. Reverse path: reflection → grammar, and a spec/implementation diff (your addition).**
+- Add `GrammarFromGraphBuilder` (graph → `GrammaticalFile`). With the Step 1 model this is lossless, so `grammar → graph → grammar` is a round trip. Add a canonical, ordered grammar writer so the output is deterministic and diffable.
+- New modes: `REPL grammar --assembly x.dll --out spec.json` (extract the grammar from an implementation) and `REPL diff --grammar spec.json --assembly x.dll`. The diff reports added, removed and changed nodes, verbs, fields and enum values as a structured list, and exits non-zero on drift.
+- The diff runs in both directions (spec is missing something the code has, and code is missing something the spec has) and is the same engine the flow validator in Step 4 uses for "expected graph vs actual graph".
+- Gate: `grammar → graph → grammar` is a fixed point; reflect a fixture, extract the grammar, and the diff against the original is empty; each single-element mutation of either side produces exactly one expected diff entry.
+
+**Step 2. Attribute library, and attribute-driven reflection.**
+- Add `REPL.Attribute` with `[Command]`, `[FlowStart]`, `[FlowTail]`, `[StateSingleton]`, `[StateFlowContext]`, `[RegexConstraint]` and `[SemanticValidation]`, as in `design.md` §4.3.
+- Replace namespace-plus-every-public-method discovery with attribute discovery.
+- Match attributes by full type name, not `typeof`, so Step 3's loading approach works.
+- Gate: reflection fixtures covering overloads, generics, static methods and properties.
+
+**Step 3. Walking skeleton of build integration (pulled forward from M6).**
+- Pack the SDK as a NuGet package. Add a tiny sample consumer `.csproj` that references it from a local feed.
+- Add the `.targets` that runs `REPL validate`. Use one trivial rule (for example "command parameter type is not a node or built-in") that fails the build.
+- This settles the attribute-assembly question and the load-context question while changing them is still cheap. If a single csproj can't do both jobs, split out `REPL.Attribute` as a second project inside the same package. That keeps "one package, one exe".
+- Gate: the sample fails `dotnet build` with a readable error, then passes once fixed.
+
+**Step 4. Validators in the order flows, state, commands, forms.**
+- Each validator gets a passing fixture, a failing fixture, and golden error text.
+- The flow validator should use the Decision 1 definition and unit-test the shortest-path and topological ordering hard (cycles, multiple tails, diamond graphs, unreachable tail, tail reachable only through an unimplemented interstitial type).
+- Gate: each fixture asserts exit code and the exact error text.
+
+**Step 5. Thin codegen slice, then full M4.**
+- First emit only types, signatures and attributes from a grammar.
+- Then use a corpus-driven oracle: grammar → generate → compile (Roslyn in a test) → reflect → graph equals the grammar graph.
+- This replaces hand-matched pairs with a generated check across many grammars, and it is the real "architecture canary" `plan.md` §4 wants.
+- Dispatchers, form metadata and tab catalogs come after that slice is green.
+
+**Step 6. Defer the terminal UI (M7) out of v1.**
+- It is the largest and most platform-risky surface, and it isn't the value proposition. `REPL interactive` stays a stub, and `inspect` ships only the read-only flow and graph report.
+- This is your call. See Decision 2.
+
+**Cross-cutting (cheap, do early).**
+- Add a test or analyzer that enforces the conventions (no `for`/`foreach` or loop keywords under `src/`, 2000-line cap, comment ratio on non-trivial files).
+- Add CLI exit-code and golden-output tests.
+- Add semantic checks to grammar loading (dangling references, duplicates).
+- Do one docs cleanup commit for finding 7.
+
+## Revised milestones (one gate each)
+| # | Deliverable | Verification gate |
+|---|-------------|-------------------|
+| 0 | Baseline build and test, fix smoke test | green `dotnet test REPL.slnx` |
+| 1 | Reopened graph model + both builders | equivalence test fails on field, alias or enum-value mutation |
+| 1b | Reflection → grammar extraction + `diff` mode | grammar round-trips; per-mutation diffs are exact |
+| 2 | Attribute library + attribute-driven reflection | fixtures for overloads, generics, statics |
+| 3 | Pack + sample consumer + `.targets` + one trivial rule | sample fails then passes `dotnet build` |
+| 4 | Validators: flows, state, commands, forms | pass/fail fixture and golden error text for each |
+| 5 | Thin codegen, then full codegen | grammar → generate → compile → reflect → equal, across a corpus |
+| 6 | `inspect`, NuGet polish, docs | sample consumer builds green end to end |
+| later | Terminal UI | pseudo-TTY smoke tests |
+
+## Open decisions for you
+1. **Definition of "implemented and reachable."** I recommend: a flow is declared as head (A.B) to tail (C), either via attributes or in the grammar. The grammar is the expected graph, and reflection is the actual one. The error lists the expected-but-missing types and methods, topologically sorted head-to-tail, per flow. The alternative is expected = attributes only, which can't detect a missing type.
+2. **UI scope for v1.** I recommend cutting it and revisiting after Step 5. The alternative is keeping a minimal command driver.
+3. **Single csproj.** Keep one project unless Step 3 shows it can't also supply the attribute assembly. If it can't, add a `REPL.Attribute` project in the same package.
+4. **Loading consumer assemblies.** I recommend `MetadataLoadContext` (inspection only, no file locks, name-based attribute matching) over `Assembly.LoadFrom`.
+
+## Verification of this plan
+These are the checks I'd run once you approve it:
+- `dotnet build REPL.slnx && dotnet test REPL.slnx` before any change.
+- After each step, run its gate from the table above.
+- At Step 3, run `dotnet build` on the sample consumer and confirm the intentionally broken version fails.
