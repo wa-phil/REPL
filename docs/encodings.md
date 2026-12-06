@@ -23,6 +23,8 @@ verb (for a parameter) or the record (for a property), so it survives reflection
 | `path(kind[,glob])` | A path. `kind` is `file`, `dir`, `assembly` or `any`; `glob` narrows suggestions (`path(file,*.json)`). |
 | `list(item[,sep='c'][,esc='c'])` | A sequence of `item`s joined by `sep` (default `;`). |
 | `map(key,value[,sep][,pair][,esc])` | `key=value` entries joined by `sep` (defaults `;` and `=`). |
+| `base64`, `base64url`, `hex`, `percent` | Opaque bytes written as text (`base64(bytes)` is the long form). |
+| `base64(inner[,charset=utf8])` (likewise the others) | A *payload* described by `inner`, written as text bytes in a charset, then in that transport: `base64(json)`, `hex(text,charset=utf16)`, `base64(list(code))`. |
 
 Arguments after the item specs are named: `sep`, `pair`, `esc`. A one-character value may be bare (`sep=:`) or quoted (`sep=':'`); a comma,
 parenthesis or quote must be quoted (`sep=','`). `esc=none` disables escaping. Specs nest (`map(code,list(int,sep=','))`), but a nested
@@ -30,6 +32,24 @@ list needs a different separator from its parent.
 
 **Canonical spelling.** A spec is parsed and re-printed with defaults omitted, so `list( code , sep=';' )` and `list(code)` are the same encoding and
 produce equal graphs. Annotations are canonicalised wherever a graph is built (reflection and grammars alike).
+
+## Bytes and character sets
+
+A transport turns bytes into text; a charset turns text into bytes. They compose: `base64(json)` is a JSON document, encoded as UTF-8 bytes, written in base64.
+
+| Transport | Alphabet | Notes |
+|-----------|----------|-------|
+| `base64` | `A-Z a-z 0-9 + /` | `=` padding to a multiple of 4, as RFC 4648 section 4. |
+| `base64url` | `A-Z a-z 0-9 - _` | No padding (RFC 4648 section 5); safe in URLs and file names. |
+| `hex` | `0-9 a-f` | Pairs of digits; written lowercase, read either case. |
+| `percent` | unreserved `A-Za-z0-9-._~`, else `%XX` | Written with uppercase hex; non-ASCII must be percent-encoded. |
+
+Charsets (`charset=`): `utf8` (the default), `utf16` (little-endian), `utf16be`, `ascii`, `latin1`. A charset applies only to a text payload (`base64(bytes,charset=utf16)` is an
+error). **Everything is strict**: malformed base64, an odd number of hex digits, a stray `%`, bytes that are not valid in the charset, or text the charset cannot represent
+are errors with a message, never silent replacement characters. The payload's `inner` spec is then validated on the decoded text (`base64(json)` checks the JSON).
+In the API: `Encodings.EncodeBytes/DecodeBytes` for opaque transports, `EncodeText/DecodeText` for text payloads.
+
+Transports nest in lists and maps (`list(base64url)`); their output never contains the separator or escape characters, so no escaping is involved.
 
 ## Escaping
 
@@ -62,5 +82,5 @@ Every producer must use the codec (`Encodings.Encode`/`EncodeList`) rather than 
 
 ## Not covered
 
-Character and byte encodings (UTF-8, base64) are not part of this language: it describes structure inside a string, not how a string is stored. A list
-spread over repeated command-line arguments (`--rules a --rules b`) is represented by the option being repeatable, not by an encoding.
+How a *file* is stored (a BOM, line endings) is the reading code's business, not this language's. A list spread over repeated command-line arguments
+(`--rules a --rules b`) is represented by the option being repeatable, not by an encoding.

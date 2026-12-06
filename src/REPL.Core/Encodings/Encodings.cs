@@ -8,12 +8,13 @@ public abstract record EncodedValue
     public sealed record Scalar(string Text) : EncodedValue;
     public sealed record Items(IReadOnlyList<EncodedValue> Values) : EncodedValue;
     public sealed record Pairs(IReadOnlyList<(EncodedValue Key, EncodedValue Value)> Entries) : EncodedValue;
+
+    public sealed record Binary(byte[] Data) : EncodedValue;
+
+    public sealed record Wrapped(EncodedValue Inner) : EncodedValue;
 }
 
-/// <summary>
-/// The codec for <see cref="EncodingSpec"/>: decode a string into values, encode values back with the right escaping, and validate. The escape
-/// character protects the separator, the pair character and itself inside an element; a dangling escape is an error.
-/// </summary>
+/// <summary>The codec for <see cref="EncodingSpec"/>: decode, encode (with explicit escaping) and validate.</summary>
 public static class Encodings
 {
     private static readonly Regex CodeShape = new(@"^[A-Za-z][A-Za-z0-9]*$", RegexOptions.Compiled);
@@ -22,8 +23,15 @@ public static class Encodings
     {
         EncodingSpec.List l => text.Length == 0 ? new EncodedValue.Items([]) : new EncodedValue.Items(SplitRaw(text, l.Separator, l.Escape).Select(s => Decode(l.Item, Unescape(s, l.Escape))).ToArray()),
         EncodingSpec.Map m => text.Length == 0 ? new EncodedValue.Pairs([]) : new EncodedValue.Pairs(SplitRaw(text, m.Separator, m.Escape).Select(s => DecodePair(m, s)).ToArray()),
+        EncodingSpec.Transported t => DecodeTransported(t, text),
         _ => new EncodedValue.Scalar(text),
     };
+
+    private static EncodedValue DecodeTransported(EncodingSpec.Transported t, string text)
+    {
+        var bytes = Transports.Decode(t.Kind, text);
+        return t.Inner is EncodingSpec.Bytes ? new EncodedValue.Binary(bytes) : new EncodedValue.Wrapped(Decode(t.Inner, Transports.Text(t.Charset, bytes)));
+    }
 
     private static (EncodedValue, EncodedValue) DecodePair(EncodingSpec.Map map, string segment)
     {
@@ -37,17 +45,36 @@ public static class Encodings
         (EncodingSpec.List l, EncodedValue.Items i) => string.Join(l.Separator, i.Values.Select(v => Escape(Encode(l.Item, v), l.Escape, l.Separator))),
         (EncodingSpec.Map m, EncodedValue.Pairs p) => string.Join(m.Separator, p.Entries.Select(e =>
             Escape(Encode(m.Key, e.Key), m.Escape, m.Separator, m.Pair) + m.Pair + Escape(Encode(m.Value, e.Value), m.Escape, m.Separator, m.Pair))),
+        (EncodingSpec.Transported t, EncodedValue.Binary b) when t.Inner is EncodingSpec.Bytes => Transports.Encode(t.Kind, b.Data),
+        (EncodingSpec.Transported t, EncodedValue.Wrapped w) => Transports.Encode(t.Kind, Transports.Bytes(t.Charset, Encode(t.Inner, w.Inner))),
         (_, EncodedValue.Scalar s) => s.Text,
         _ => throw new EncodingException($"a value of that shape cannot be encoded as {spec}"),
     };
+
+    /// <summary>Bytes to text with an opaque transport (`base64`, `base64url`, `hex`, `percent`).</summary>
+    public static string EncodeBytes(string spec, byte[] data) =>
+        Encode(EncodingSpec.Parse(spec), new EncodedValue.Binary(data));
+
+    public static byte[] DecodeBytes(string spec, string text) =>
+        Decode(EncodingSpec.Parse(spec), text) is EncodedValue.Binary b ? b.Data : throw new EncodingException($"'{spec}' does not describe opaque bytes");
+
+    /// <summary>A text payload through a transport such as `base64(text)` or `hex(json,charset=utf16)`.</summary>
+    public static string EncodeText(string spec, string payload) =>
+        Encode(EncodingSpec.Parse(spec), new EncodedValue.Wrapped(new EncodedValue.Scalar(payload)));
+
+    public static string DecodeText(string spec, string text) =>
+        Decode(EncodingSpec.Parse(spec), text) is EncodedValue.Wrapped { Inner: EncodedValue.Scalar s } ? s.Text : throw new EncodingException($"'{spec}' does not describe a text payload");
 
     /// <summary>Encodes text items as a list spec such as <c>list(path(file,*.json))</c>.</summary>
     public static string EncodeList(string spec, IEnumerable<string> items) =>
         Encode(ListOf(spec), new EncodedValue.Items(items.Select(i => (EncodedValue)new EncodedValue.Scalar(i)).ToArray()));
 
-    /// <summary>Decodes a list spec's string into its text items; an empty or missing string is an empty list.</summary>
-    public static IReadOnlyList<string> DecodeList(string spec, string? text) =>
-        ((EncodedValue.Items)Decode(ListOf(spec), text ?? "")).Values.OfType<EncodedValue.Scalar>().Select(s => s.Text).ToArray();
+    /// <summary>The elements of a list spec's string, split and unescaped but not decoded further; an empty or missing string is an empty list.</summary>
+    public static IReadOnlyList<string> DecodeList(string spec, string? text)
+    {
+        var list = ListOf(spec);
+        return string.IsNullOrEmpty(text) ? [] : SplitRaw(text, list.Separator, list.Escape).Select(s => Unescape(s, list.Escape)).ToArray();
+    }
 
     private static EncodingSpec.List ListOf(string spec) =>
         EncodingSpec.Parse(spec) as EncodingSpec.List ?? throw new EncodingException($"'{spec}' is not a list encoding");
@@ -63,6 +90,7 @@ public static class Encodings
     {
         (EncodingSpec.List l, EncodedValue.Items i) => i.Values.SelectMany(v => Check(l.Item, v, members)).ToArray(),
         (EncodingSpec.Map m, EncodedValue.Pairs p) => p.Entries.SelectMany(e => Check(m.Key, e.Key, members).Concat(Check(m.Value, e.Value, members))).ToArray(),
+        (EncodingSpec.Transported t, EncodedValue.Wrapped w) => Check(t.Inner, w.Inner, members),
         (_, EncodedValue.Scalar s) => CheckScalar(spec, s.Text, members),
         _ => [],
     };
@@ -104,7 +132,6 @@ public static class Encodings
         _ => null,
     };
 
-    // ---- escaping ----
 
     private sealed record Scan(List<string> Parts, string Current, bool Escaping);
 

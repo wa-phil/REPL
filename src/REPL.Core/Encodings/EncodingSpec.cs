@@ -20,6 +20,16 @@ public abstract record EncodingSpec
     public sealed record Json : EncodingSpec { public override string ToString() => "json"; }
     public sealed record Enum(string Name) : EncodingSpec { public override string ToString() => $"enum({Name})"; }
 
+    /// <summary>Opaque bytes: only meaningful as the payload of a transport (`base64` is `base64(bytes)`).</summary>
+    public sealed record Bytes : EncodingSpec { public override string ToString() => "bytes"; }
+
+    /// <summary>Bytes written as text (base64, base64url, hex, percent). <see cref="Inner"/> describes the decoded payload text, read with <see cref="Charset"/>.</summary>
+    public sealed record Transported(Transport Kind, EncodingSpec Inner, Charset Charset = Charset.Utf8) : EncodingSpec
+    {
+        public override string ToString() =>
+            Inner is Bytes && Charset == Charset.Utf8 ? Transports.Name(Kind) : $"{Transports.Name(Kind)}({Inner}{(Charset == Charset.Utf8 ? "" : $",charset={Transports.Name(Charset)}")})";
+    }
+
     public sealed record Path(PathKind Kind, string? Glob = null) : EncodingSpec
     {
         public override string ToString() => $"path({Kind.ToString().ToLowerInvariant()}{(Glob is null ? "" : "," + Glob)})";
@@ -59,6 +69,11 @@ public abstract record EncodingSpec
             "path" => ParsePath(positional, named),
             "list" => ParseList(positional, named),
             "map" => ParseMap(positional, named),
+            "base64" => ParseTransport(Transport.Base64, positional, named),
+            "base64url" => ParseTransport(Transport.Base64Url, positional, named),
+            "hex" => ParseTransport(Transport.Hex, positional, named),
+            "percent" => ParseTransport(Transport.Percent, positional, named),
+            "bytes" => throw new EncodingException("bytes is only valid inside a transport, e.g. base64(bytes) or just base64"),
             var other => throw new EncodingException($"unknown encoding '{other}'; use text, code, int, bool, json, enum, path, list or map"),
         };
     }
@@ -69,11 +84,22 @@ public abstract record EncodingSpec
         catch (EncodingException ex) { spec = null; error = ex.Message; return false; }
     }
 
-    private static readonly Regex Shape = new(@"^([a-z]+)(?:\((.*)\))?$", RegexOptions.Singleline | RegexOptions.Compiled);
-    private static readonly Regex Named = new(@"^\s*(sep|pair|esc)\s*=\s*(.+?)\s*$", RegexOptions.Singleline | RegexOptions.Compiled);
+    private static readonly Regex Shape = new(@"^([a-z][a-z0-9]*)(?:\((.*)\))?$", RegexOptions.Singleline | RegexOptions.Compiled);
+    private static readonly Regex Named = new(@"^\s*(sep|pair|esc|charset)\s*=\s*(.+?)\s*$", RegexOptions.Singleline | RegexOptions.Compiled);
 
     private static EncodingSpec NoArgs(IReadOnlyList<string> args, EncodingSpec spec) =>
         args.Count == 0 ? spec : throw new EncodingException($"{spec} takes no arguments");
+
+    private static EncodingSpec ParseTransport(Transport kind, string[] positional, Dictionary<string, string> named)
+    {
+        var name = Transports.Name(kind);
+        if (positional.Length > 1 || named.Keys.Any(k => k != "charset")) throw new EncodingException($"{name} takes an optional payload spec and charset: {name}(inner[,charset=utf8])");
+        var inner = positional.Length == 0 || positional[0] == "bytes" ? new Bytes() : Parse(positional[0]);
+        var charset = !named.TryGetValue("charset", out var raw) ? Charset.Utf8
+            : System.Enum.GetValues<Charset>().Cast<Charset?>().FirstOrDefault(c => Transports.Name(c!.Value) == raw) ?? throw new EncodingException($"charset '{raw}' must be utf8, utf16, utf16be, ascii or latin1");
+        return inner is Bytes && charset != Charset.Utf8 ? throw new EncodingException("a charset applies only to a text payload; give the payload a spec, e.g. base64(text,charset=utf16)")
+            : new Transported(kind, inner, charset);
+    }
 
     private static EncodingSpec ParsePath(string[] positional, Dictionary<string, string> named)
     {
@@ -85,14 +111,14 @@ public abstract record EncodingSpec
 
     private static EncodingSpec ParseList(string[] positional, Dictionary<string, string> named)
     {
-        if (positional.Length != 1) throw new EncodingException("list needs one item spec: list(item[,sep=';'][,esc='\\\\'])");
+        if (positional.Length != 1 || named.ContainsKey("pair") || named.ContainsKey("charset")) throw new EncodingException("list needs one item spec: list(item[,sep=';'][,esc='\\\\'])");
         var item = Parse(positional[0]);
         return new List(item, CharArg(named, "sep", ';'), EscapeArg(named, DefaultEscape(item)));
     }
 
     private static EncodingSpec ParseMap(string[] positional, Dictionary<string, string> named)
     {
-        if (positional.Length != 2) throw new EncodingException("map needs a key spec and a value spec: map(key,value[,sep=..][,pair=..][,esc=..])");
+        if (positional.Length != 2 || named.ContainsKey("charset")) throw new EncodingException("map needs a key spec and a value spec: map(key,value[,sep=..][,pair=..][,esc=..])");
         var (key, value) = (Parse(positional[0]), Parse(positional[1]));
         return new Map(key, value, CharArg(named, "sep", ';'), CharArg(named, "pair", '='), EscapeArg(named, DefaultEscape(key, value)));
     }
