@@ -414,3 +414,31 @@ and `[CliMode]` methods); a program built another way is not describable. Spec-f
 against the spec); `Program.cs` itself is hand-written. Modes appear in source order in the man page, not default-first. Blank required paths are rejected at the
 prompt (earlier than the verb's own message).
 
+
+# Phase 7: wider encodings, async, and how REPL is distributed
+
+Feedback: (1) rethink distribution: a NuGet package (not nuget.org) versus forking REPL as a template, and how forks would pick up later REPL changes;
+(2) programs not built on REPL's command-line interface need not be describable (accepted: a documented limit); (3) encodings should also cover base64, UTF-8 and
+similar; (4) REPL should support async patterns.
+
+## Design
+
+- **Encodings gain a byte/charset layer.** Transport encodings that turn bytes into text wrap a payload spec: `base64`, `base64url`, `hex`, `percent`,
+  written `base64(inner[,charset=utf8])`; `inner` is any spec describing the decoded text (`bytes`, the default, means opaque bytes). Charsets: `utf8` (default),
+  `utf16`, `utf16be`, `ascii`, `latin1`; decoding is strict (invalid bytes are errors, not replacement characters). Examples: `base64`, `base64url`,
+  `hex`, `base64(json)`, `percent(text)`, `base64(list(code),charset=utf16)`, and `list(base64)`. Same canonical spelling, validation, encode/decode and
+  round-trip rules as before; documented in `docs/encodings.md`.
+- **Async verbs are first-class.** A verb may return `Task`, `Task<T>`, `ValueTask`, `ValueTask<T>` or `IAsyncEnumerable<T>`; the session awaits (streaming
+  async sequences item by item) instead of blocking on `GetResult()`. `CancellationToken` and `IProgress<T>` parameters are supplied by the session, never
+  prompted: Ctrl-C while such a verb runs requests cancellation (a second Ctrl-C ends the process; verbs without a token keep today's behaviour, Ctrl-C ends
+  them), and progress lines print as they arrive. The graph already sees through `Task<T>` for flows; rules and the generator are checked against async shapes.
+- **Distribution (a decision record, not yet a refactor).** `docs/distribution.md` compares: a package on a private feed, a `dotnet tool` + a `dotnet new` template,
+  and fork-and-copy, and recommends a hybrid that keeps the engine out of consumers' repos so upgrades are a version bump.
+
+## Steps and gates
+
+| Step | Deliverable | Gate |
+|------|-------------|------|
+| 22 | Transport/charset encodings in the language, codec and docs | parse/canonical tests; strict decode errors; seeded round trips over random bytes and text for every transport; nesting with list/map |
+| 23 | Async awaiting, token/progress injection, cooperative Ctrl-C, async shapes through graph, grammar, generator and dispatcher | scripted sessions for every return shape; cancellation on a pty; generated dispatcher on async verbs |
+| 24 | `docs/distribution.md` with a recommendation | reviewed by the user (it is their decision) |
