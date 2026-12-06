@@ -48,6 +48,7 @@
 
   <ItemGroup>
     <Compile Include="..\MonoOptions\Mono.Options.cs" Link="MonoOptions\Mono.Options.cs" />
+    <Compile Include="..\MonoOptions\OptionSetDescriber.cs" Link="MonoOptions\OptionSetDescriber.cs" />
   </ItemGroup>
 
   <ItemGroup>

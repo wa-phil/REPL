@@ -12,6 +12,8 @@
 
 using System;
 using Mono.Options;
+using Mono.Options.Describe;
+using REPL.Attributes;
 using REPL.Core;
 
 class Program
@@ -20,21 +22,22 @@ class Program
     static readonly Workbench workbench = new();
     static bool showVersion;
     static bool showHelp;
-    static string? grammar;
-    static string? graph;
-    static string? assembly;
-    static readonly List<string> assemblyList = new();
-    static string? outPath;
-    static string? ns;
-    static string? references;
-    static readonly List<string> fromEndpoints = new();
-    static readonly List<string> toEndpoints = new();
+    // Each option's value lives in a static field; [Encoding] says what the value is (the command-line description is generated from this).
+    [Encoding("path(file,*.json)")] static string? grammar;
+    [Encoding("path(file,*.json)")] static string? graph;
+    [Encoding("path(assembly)")] static string? assembly;
+    [Encoding("path(assembly)")] static readonly List<string> assemblyList = new();
+    [Encoding("path(any)")] static string? outPath;
+    [Encoding("text")] static string? ns;
+    [Encoding("list(path(assembly))")] static string? references;
+    [Encoding("text")] static readonly List<string> fromEndpoints = new();
+    [Encoding("text")] static readonly List<string> toEndpoints = new();
     static bool ignoreNullability;
     static bool listRules;
-    static readonly List<string> ruleFiles = new();
-    static readonly List<string> disabledCodes = new();
-    static string? emit;
-    static string? historyFile;
+    [Encoding("path(file)")] static readonly List<string> ruleFiles = new();
+    [Encoding("code")] static readonly List<string> disabledCodes = new();
+    [Encoding("list(code,sep=',')")] static string? emit;
+    [Encoding("path(file)")] static string? historyFile;
 
     static string Version()
     {
@@ -42,10 +45,7 @@ class Program
         return v?.ToString() ?? "0.1.0";
     }
 
-    static void Stub(string mode, string step, string detail) =>
-        Console.WriteLine($"[stub] {mode}: {detail}  ({step})");
-
-    static TypeGraph? ReflectGraph()
+        static TypeGraph? ReflectGraph()
     {
         if (string.IsNullOrEmpty(assembly))
         {
@@ -71,6 +71,8 @@ class Program
         return 0;
     }
 
+    [CliMode("validate", "Read an assembly, build its type graph and enforce the rules; a violation exits non-zero.",
+        Synopsis = "REPL validate --assembly DLL [--grammar FILE] [--rules FILE]... [--disable CODE]...", Examples = ["REPL validate --assembly App.dll --grammar spec/app.json --rules spec/app.rules.json", "REPL validate --list-rules"])]
     static int ValidateCommand()
     {
         var options = CheckOptions.Of(grammar, ruleFiles, disabledCodes);
@@ -93,6 +95,8 @@ class Program
         return violations.Count == 0 ? 0 : 1;
     }
 
+    [CliMode("interactive", "Start a session: menus, forms, history and tab completion; `load` adds assemblies from the file system.",
+        IsDefault = true, Synopsis = "REPL [interactive] [--assembly DLL]... [--namespace NS] [--history FILE]", Examples = ["REPL", "REPL --assembly App.dll"])]
     static int InteractiveCommand()
     {
         var rich = !Console.IsInputRedirected && !Console.IsOutputRedirected;
@@ -102,6 +106,8 @@ class Program
         return assemblyList.All(a => session.Load(a, ns)) ? session.Run() : 2;
     }
 
+    [CliMode("generate", "Generate C# from a grammar: types, a catalog, and a dispatcher.",
+        Synopsis = "REPL generate --grammar FILE --out DIR [--namespace NS] [--emit PARTS]", Examples = ["REPL generate --grammar spec/app.json --out Generated --namespace App --emit types,partial"])]
     static int GenerateCommand()
     {
         if (string.IsNullOrEmpty(grammar) || !File.Exists(grammar) || string.IsNullOrEmpty(outPath))
@@ -121,6 +127,9 @@ class Program
         }
     }
 
+    [CliMode("inspect", "Print a graph's nodes, verbs and flows, or list and edit flows in a grammar file.",
+        Synopsis = "REPL inspect (--grammar FILE | --graph FILE | --assembly DLL) | REPL inspect flows | REPL inspect flow (show|add|update|remove) NAME",
+        Examples = ["REPL inspect --assembly App.dll", "REPL inspect flow add signup --grammar spec/app.json --from User --to Session"])]
     static int InspectCommand()
     {
         TypeGraph? target;
@@ -142,6 +151,7 @@ class Program
     }
 
     // inspect flows | inspect flow show|add|update|remove NAME — edits go to the grammar file (or --out).
+    [CliMode("inspect", "Print a graph's nodes, verbs and flows, or list and edit flows in a grammar file.")]
     static int FlowCommand(string[] args)
     {
         var (verb, name) = (args[0], args.Skip(1).FirstOrDefault());
@@ -176,21 +186,35 @@ class Program
         return name is not null && lines.Count == 1 && lines[0].StartsWith("unknown flow") ? 1 : 0;
     }
 
-    // Options that only mean something to a specific mode: given without a mode they are almost certainly a forgotten mode word.
-    static List<string> StrayOptions() => new[]
+    // Options that belong to some mode but not the default one: given without a mode they are almost certainly a forgotten mode word.
+    static List<string> StrayOptions(string[] args)
     {
-        (grammar, "--grammar"), (graph, "--graph"), (outPath, "--out"), (emit, "--emit"), (references, "--references"),
-        (fromEndpoints.FirstOrDefault(), "--from"), (toEndpoints.FirstOrDefault(), "--to"), (ruleFiles.FirstOrDefault(), "--rules"),
-        (disabledCodes.FirstOrDefault(), "--disable"), (listRules ? "x" : null, "--list-rules"), (ignoreNullability ? "x" : null, "--ignore-nullability"),
-    }.Where(o => o.Item1 is not null).Select(o => o.Item2).ToList();
+        var description = Describe();
+        var given = args.Where(a => a.StartsWith('-')).Select(a => a.TrimStart('-').Split('=')[0]).ToHashSet();
+        return description.Options
+            .Where(o => o.Modes.Count > 0 && !o.Modes.Contains(description.DefaultMode ?? "") && o.Switches.Any(sw => given.Contains(sw.TrimStart('-'))))
+            .Select(o => o.Switches[0]).ToList();
+    }
 
-    static int Usage(OptionSet set)
+    static int Usage()
     {
-        Console.WriteLine($"REPL {Version()} — read, evaluate, print, loop.");
+        var d = Describe();
+        Console.WriteLine($"REPL {Version()} — {d.Meta.Summary}");
         Console.WriteLine("Usage: REPL [mode] [options]");
-        Console.WriteLine("Modes: interactive (default: a session; `load` adds assemblies from the file system), grammar, diff, generate, validate, inspect");
+        Console.WriteLine("Modes:");
+        TextTable.Format(d.Modes.Select(m => new[] { m.Name + (m.IsDefault ? " (default)" : ""), m.Summary }).ToArray(), Console.IsOutputRedirected ? 100 : Math.Max(60, Console.WindowWidth), "  ").ToList().ForEach(Console.WriteLine);
         Console.WriteLine("Options:");
-        set.WriteOptionDescriptions(Console.Out);
+        TextTable.Format(d.Options.Select(o => new[] { string.Join(", ", o.Switches) + (o.TakesValue == "none" ? "" : $" <{o.ValueName}>"), o.Description + (o.Modes.Count == 0 ? "" : $" ({string.Join(", ", o.Modes)})") }).ToArray(), Console.IsOutputRedirected ? 100 : Math.Max(60, Console.WindowWidth), "  ").ToList().ForEach(Console.WriteLine);
+        return 0;
+    }
+
+    [CliMode("commands", "Describe REPL's own command line as JSON (modes, switches, values, exit codes), generated by reflection.",
+        Synopsis = "REPL commands [--out FILE]", Examples = ["REPL commands --out docs/commands.json"])]
+    static int CommandsCommand()
+    {
+        var json = Describe().ToJson() + "\n";
+        if (string.IsNullOrEmpty(outPath)) Console.Write(json);
+        else File.WriteAllText(outPath, json);
         return 0;
     }
 
@@ -200,6 +224,8 @@ class Program
         return 2;
     }
 
+    [CliMode("diff", "Compare a grammar (the specification) with an assembly (the implementation) in both directions.",
+        Synopsis = "REPL diff --grammar FILE --assembly DLL", Examples = ["REPL diff --grammar spec/app.json --assembly App.dll"])]
     static int DiffCommand()
     {
         if (string.IsNullOrEmpty(grammar) || !File.Exists(grammar))
@@ -214,6 +240,9 @@ class Program
         return entries.Count == 0 ? 0 : 1;
     }
 
+    [CliMode("grammar", "Build a type graph from a grammar, or extract the grammar from an assembly.",
+        Synopsis = "REPL grammar --grammar FILE --out FILE | REPL grammar --assembly DLL --out FILE",
+        Examples = ["REPL grammar --grammar spec/app.json --out graph.json", "REPL grammar --assembly App.dll --out spec/app.json"])]
     static int GrammarCommand()
     {
         if (!string.IsNullOrEmpty(assembly)) return ExtractGrammarCommand();
@@ -280,28 +309,38 @@ class Program
         finally { workbench.Dispose(); }
     }
 
+    static OptionSet BuildOptionSet() => new()
+    {
+        { "version|v", "Print the version and exit.", v => showVersion = v != null },
+        { "help|h|?", "Print usage and exit.", v => showHelp = v != null },
+        { "grammar|g=", "The JSON grammar file: the specification.", v => grammar = v },
+        { "graph|G=", "A type graph JSON artifact.", v => graph = v },
+        { "assembly|a=", "A compiled assembly. An interactive session accepts several and loads each.", v => { assembly = v; assemblyList.Add(v); } },
+        { "out|o=", "Where to write the result: a file, or a directory when several files are written.", v => outPath = v },
+        { "references|r=", "Extra dependency assemblies, as an encoded list, for reading --assembly.", v => references = v },
+        { "from=", "A flow head: `Type` or `Type.Verb`. Repeatable.", v => fromEndpoints.Add(v) },
+        { "to=", "A flow tail: `Type` or `Type.Verb`. Repeatable.", v => toEndpoints.Add(v) },
+        { "ignore-nullability", "Compare as if reference-type nullability annotations did not exist.", v => ignoreNullability = v != null },
+        { "rules=", "A rule file: `.json` templates, or an assembly with IRule classes. Repeatable.", v => ruleFiles.Add(v) },
+        { "disable=", "A rule code to switch off. Repeatable; an unknown code is an error.", v => disabledCodes.Add(v) },
+        { "list-rules", "Print the rule catalog and exit.", v => listRules = v != null },
+        { "emit=", "The parts to generate: types, catalog, dispatcher; add `partial` for partial verb declarations (default: all).", v => emit = v },
+        { "history=", "A file that persists command history between sessions.", v => historyFile = v },
+        { "namespace|n=", "Only [Node] types in this namespace; also the namespace of generated code.", v => ns = v },
+    };
+
+    static CliMeta Meta() => new("REPL", Version(), "Typed grammar, type graph and build-time rule enforcement.",
+        "REPL reads a project's compiled assemblies, builds a type graph, and enforces rules over it. With no mode it starts an interactive session. "
+        + "Every mode but `interactive` reads files and exits with a status that makes it usable as a build step.",
+        [(0, "Success: no violations, no drift, or the session ended normally."), (1, "Rule violations, spec drift, or invalid input files."),
+         (2, "Usage error: a missing or unknown option, a forgotten mode, or an unreadable input."), (3, "An unexpected error (set REPL_DEBUG for the stack trace).")],
+        ["REPL", "REPL --assembly bin/Debug/net10.0/App.dll", "REPL validate --assembly App.dll --grammar spec/app.json", "REPL commands --out docs/commands.json"]);
+
+    static CommandLineDescription Describe() => OptionSetDescriber.Describe(BuildOptionSet(), typeof(Program), Meta());
+
     static int Run(string[] args)
     {
-        var set = new OptionSet
-        {
-            { "version|v", "Print the version and exit.", v => showVersion = v != null },
-            { "help|h|?", "Print usage and exit.", v => showHelp = v != null },
-            { "grammar|g=", "Path to the JSON grammar file.", v => grammar = v },
-            { "graph|G=", "Path to a type graph JSON artifact.", v => graph = v },
-            { "assembly|a=", "Path to the compiled assembly.", v => { assembly = v; assemblyList.Add(v); } },
-            { "out|o=", "Output path (file or directory).", v => outPath = v },
-            { "references|r=", "Semicolon-separated extra dependency assemblies (with --assembly).", v => references = v },
-            { "from=", "With `inspect flow add|update`: a flow head, `Type` or `Type.Verb` (repeatable).", v => fromEndpoints.Add(v) },
-            { "to=", "With `inspect flow add|update`: a flow tail, `Type` or `Type.Verb` (repeatable).", v => toEndpoints.Add(v) },
-            { "ignore-nullability", "With diff: compare as if reference-type nullability annotations did not exist.", v => ignoreNullability = v != null },
-            { "rules=", "With validate: a rule file (.json templates, or a plugin assembly with IRule classes); repeatable.", v => ruleFiles.Add(v) },
-            { "disable=", "With validate: a rule code to switch off (repeatable); unknown codes are an error.", v => disabledCodes.Add(v) },
-            { "list-rules", "With validate: print the rule catalog and exit.", v => listRules = v != null },
-            { "emit=", "With generate: comma-separated parts to emit: types, catalog, dispatcher (default all).", v => emit = v },
-            { "history=", "With interactive: file that persists command history.", v => historyFile = v },
-            { "namespace|n=", "Only include [Node] types in this namespace (with --assembly).", v => ns = v },
-        };
-
+        var set = BuildOptionSet();
         var leftover = set.Parse(args);
         var command = leftover.FirstOrDefault();
 
@@ -310,7 +349,7 @@ class Program
             Console.WriteLine($"REPL {Version()}");
             return 0;
         }
-        if (showHelp || command == "help") return Usage(set);
+        if (showHelp || command == "help") return Usage();
 
         switch (command)
         {
@@ -324,10 +363,12 @@ class Program
                 return ValidateCommand();
             case "interactive":
                 return InteractiveCommand();
+            case "commands":
+                return CommandsCommand();
             case "inspect":
                 return leftover.Count > 1 ? FlowCommand(leftover.Skip(1).ToArray()) : InspectCommand();
             case null:
-                return StrayOptions() is { Count: > 0 } stray
+                return StrayOptions(args) is { Count: > 0 } stray
                     ? Fail($"No mode given, but {string.Join(", ", stray)} belong to a mode; say which: grammar, diff, generate, validate, inspect. (Without a mode, REPL starts an interactive session.)")
                     : InteractiveCommand();
             default:

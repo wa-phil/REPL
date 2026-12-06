@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace REPL.Core;
 
-public enum PathKind { File, Dir, Assembly }
+public enum PathKind { File, Dir, Assembly, Any }
 
 /// <summary>A malformed encoding spec or an encoded string that does not follow its spec.</summary>
 public sealed class EncodingException(string message) : Exception(message);
@@ -77,10 +77,10 @@ public abstract record EncodingSpec
 
     private static EncodingSpec ParsePath(string[] positional, Dictionary<string, string> named)
     {
-        if (named.Count > 0 || positional.Length is < 1 or > 2) throw new EncodingException("path needs a kind and an optional glob: path(file|dir|assembly[,glob])");
+        if (named.Count > 0 || positional.Length is < 1 or > 2) throw new EncodingException("path needs a kind and an optional glob: path(file|dir|assembly|any[,glob])");
         return Enum_.TryParse<PathKind>(positional[0], true, out var kind) && Enum_.IsDefined(kind)
             ? new Path(kind, positional.Length == 2 ? positional[1] : null)
-            : throw new EncodingException($"path kind '{positional[0]}' must be file, dir or assembly");
+            : throw new EncodingException($"path kind '{positional[0]}' must be file, dir, assembly or any");
     }
 
     private static EncodingSpec ParseList(string[] positional, Dictionary<string, string> named)

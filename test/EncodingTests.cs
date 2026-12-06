@@ -46,7 +46,7 @@ public sealed class EncodingTests : IDisposable
     [InlineData("list(code,sep=;;)", "sep must be one character")]
     [InlineData("list(code,esc=xx)", "esc must be one character or none")]
     [InlineData("map(code)", "map needs a key spec and a value spec")]
-    [InlineData("path(folder)", "path kind 'folder' must be file, dir or assembly")]
+    [InlineData("path(folder)", "path kind 'folder' must be file, dir, assembly or any")]
     [InlineData("path", "path needs a kind")]
     [InlineData("enum()", "enum needs one type name")]
     [InlineData("text(x)", "text takes no arguments")]
