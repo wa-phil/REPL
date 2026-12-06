@@ -61,3 +61,14 @@ public sealed class TagAttribute(string name) : Attribute
 {
     public string Name { get; } = name;
 }
+
+/// <summary>
+/// Says where a string input's values come from, so the interactive session can offer them instead of asking for typing:
+/// <c>assemblies</c> (the loaded assemblies' paths) or <c>files:&lt;glob&gt;</c> (matching files under the working directory).
+/// Becomes the annotation <c>suggest:Name=source</c> on the verb (for a parameter) or the record (for a property).
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property, AllowMultiple = false, Inherited = false)]
+public sealed class SuggestAttribute(string source) : Attribute
+{
+    public string Source { get; } = source;
+}

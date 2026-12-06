@@ -20,6 +20,9 @@ public sealed class LoadedProgram : IDisposable
     public StateStore State { get; }
     public IReadOnlyList<Flow> Flows { get; }
 
+    /// <summary>Values for a `[Suggest]` source (`assemblies`, `files:*.json`); null when the source is unknown. Set by the session.</summary>
+    public Func<string, IReadOnlyList<string>?>? Suggestions { get; set; }
+
     public LoadedProgram(string name, string? path, RuntimeModel model, IReplDispatcher dispatcher, IPrompter prompter, IDisposable? owner = null)
     {
         Name = name;
@@ -28,7 +31,7 @@ public sealed class LoadedProgram : IDisposable
         Dispatcher = dispatcher;
         _prompter = prompter;
         _owner = owner;
-        _forms = new FormRunner(prompter, new FormContext(model.Graph, model.Assembly));
+        _forms = new FormRunner(prompter, new FormContext(model.Graph, model.Assembly, source => Suggestions?.Invoke(source)));
         Flows = FlowAnalysis.Analyze(model.Graph);
         State = new StateStore(model);
     }
@@ -39,26 +42,32 @@ public sealed class LoadedProgram : IDisposable
     public void Invoke(CommandEntry entry)
     {
         var method = Model.Method(entry.Node.Name, entry.Verb.Signature) ?? throw new InvalidOperationException($"{entry} is not in the loaded assembly");
-        Activate(entry);
-        var target = method.IsStatic ? null : State.Resolve(method.DeclaringType!);
-        if (!method.IsStatic && target is null) { _prompter.Print($"no {entry.Node.Name} to run this on yet; {Producers(entry.Node.Name)}"); return; }
-        var args = ReadArguments(method, entry.Verb);
-        if (args is null) { _prompter.Print("cancelled"); return; }
-        var result = Dispatcher.Invoke(entry.Node.Name, entry.Verb.Signature, target, args);
-        Report(method, Awaited(result.Value), result.Outs);
+        // The candidate flow is used while resolving the receiver and arguments, but only kept (and announced) if the command succeeds.
+        var previous = State.ActiveFlow;
+        State.ActiveFlow = CandidateFlow(entry) ?? previous;
+        var done = false;
+        try { done = Execute(entry, method); }
+        finally { if (!done) State.ActiveFlow = previous; }
+        if (State.ActiveFlow != previous) _prompter.Print($"(flow: {State.ActiveFlow})");
     }
 
-    // Starting a flow activates it; otherwise a command that lies on exactly one flow activates that flow.
-    private void Activate(CommandEntry entry)
+    private bool Execute(CommandEntry entry, MethodInfo method)
+    {
+        var target = method.IsStatic ? null : State.Resolve(method.DeclaringType!);
+        if (!method.IsStatic && target is null) { _prompter.Print($"no {entry.Node.Name} to run this on yet; {Producers(entry.Node.Name)}"); return false; }
+        var args = ReadArguments(method, entry.Verb);
+        if (args is null) { _prompter.Print("cancelled"); return false; }
+        var result = Dispatcher.Invoke(entry.Node.Name, entry.Verb.Signature, target, args);
+        Report(method, Awaited(result.Value), result.Outs);
+        return true;
+    }
+
+    // Starting a flow selects it; otherwise a command that lies on exactly one flow selects that flow.
+    private string? CandidateFlow(CommandEntry entry)
     {
         var started = entry.Verb.Annotations.Where(a => a.StartsWith("flow-start:")).Select(a => a["flow-start:".Length..]).FirstOrDefault();
         var onPath = Flows.Where(f => f.Paths.Any(p => p.Items.Any(i => i.Node == entry.Node.Name && i.Verb?.Signature == entry.Verb.Signature))).Select(f => f.Name).ToArray();
-        var next = started ?? (State.ActiveFlow is { } a && onPath.Contains(a) ? a : onPath.Length == 1 ? onPath[0] : State.ActiveFlow);
-        if (next is not null && next != State.ActiveFlow)
-        {
-            State.ActiveFlow = next;
-            _prompter.Print($"(flow: {next})");
-        }
+        return started ?? (State.ActiveFlow is { } a && onPath.Contains(a) ? a : onPath.Length == 1 ? onPath[0] : null);
     }
 
     private object?[]? ReadArguments(MethodInfo method, TypeGraphVerb verb)
@@ -70,7 +79,8 @@ public sealed class LoadedProgram : IDisposable
             var p = x.p;
             if (!acc.Ok) return acc;
             var optional = x.i < declared.Length && declared[x.i].EndsWith('?') && !p.ParameterType.IsValueType;
-            var value = IsNounArgument(p.ParameterType) ? NounArgument(p) : _forms.Read(p.ParameterType, p.Name ?? "value", null, optional);
+            var source = verb.Annotations.FirstOrDefault(a => a.StartsWith($"suggest:{p.Name}=")) is { } sa ? sa[(sa.IndexOf('=') + 1)..] : null;
+            var value = IsNounArgument(p.ParameterType) ? NounArgument(p) : _forms.Read(p.ParameterType, p.Name ?? "value", null, optional, source);
             if (value.Ok) acc.Values.Add(value.Value);
             return (acc.Values, value.Ok);
         });

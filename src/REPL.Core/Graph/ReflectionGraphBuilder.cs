@@ -74,7 +74,7 @@ public static class ReflectionGraphBuilder
     private static TypeGraphBuilder AddType(TypeGraphBuilder builder, Type type, string? subject)
     {
         builder = SignatureTypes(type).SelectMany(t => ExternalNames(t, subject)).Aggregate(builder, (b, e) => b.AddExternal(e));
-        var withNode = Annotations(type.GetCustomAttributesData()).Concat(IsFlags(type) ? ["flags"] : [])
+        var withNode = Annotations(type.GetCustomAttributesData()).Concat(IsFlags(type) ? ["flags"] : []).Concat(FieldSuggestions(type))
             .Aggregate(builder.AddNode(type.Name, KindOf(type)), (b, a) => b.AddAnnotation(type.Name, a));
         var withMembers = type.IsEnum
             ? EnumValues(type).Aggregate(withNode, (b, v) => b.AddValue(type.Name, v))
@@ -95,6 +95,11 @@ public static class ReflectionGraphBuilder
 
     private static IEnumerable<string> EnumValues(Type type) =>
         type.GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => f.Name);
+
+    private static IEnumerable<string> FieldSuggestions(Type type) =>
+        KindOf(type) != TypeGraphKind.Record ? []
+            : type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .SelectMany(p => Named(p.GetCustomAttributesData(), "Suggest").SelectMany(StringArgs).Select(s => $"suggest:{p.Name}={s}"));
 
     private static IEnumerable<TypeGraphField> Fields(Type type) =>
         KindOf(type) != TypeGraphKind.Record
@@ -137,7 +142,8 @@ public static class ReflectionGraphBuilder
                 p.IsOut ? TypeGraphRole.Out : TypeGraphRole.Input)),
             method.ReturnType.FullName == "System.Void" ? null : NullableNames.OfReturn(method),
             Named(attrs, "Verb").SelectMany(StringArgs),
-            Annotations(attrs).Concat(method.IsStatic ? ["static"] : []));
+            Annotations(attrs).Concat(method.IsStatic ? ["static"] : [])
+                .Concat(method.GetParameters().SelectMany(p => Named(p.GetCustomAttributesData(), "Suggest").SelectMany(StringArgs).Select(s => $"suggest:{p.Name}={s}"))));
     }
 
     private static IEnumerable<CustomAttributeData> Named(IEnumerable<CustomAttributeData> attrs, string name) =>

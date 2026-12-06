@@ -38,7 +38,7 @@ public static class CodeGenerator
             .ToArray();
     }
 
-    private static readonly string[] KnownPrefixes = ["command", "static", "flags", "tag:", "flow-start:", "flow-tail:", "state:singleton", "state:flow:"];
+    private static readonly string[] KnownPrefixes = ["command", "static", "flags", "tag:", "suggest:", "flow-start:", "flow-tail:", "state:singleton", "state:flow:"];
 
     private static IEnumerable<string> ExternalErrors(GrammaticalFile g) =>
         g.Externals.Select(e => $"external type '{e}': cannot generate code without knowing its namespace; use a library type or write it by hand");
@@ -104,6 +104,10 @@ public static class CodeGenerator
             .Append("            }"));
     }
 
+    // `suggest:Name=source` annotations live on the verb or record in the graph, but are attributes on the parameter or property in code.
+    private static string Suggestion(IEnumerable<string> annotations, string name) =>
+        annotations.FirstOrDefault(a => a.StartsWith($"suggest:{name}=")) is { } a ? $"[Suggest({Literal(a[(a.IndexOf('=') + 1)..])})] " : "";
+
     private static string Ident(string name) => Keywords.Contains(name) ? "@" + name : name;
 
     private static string Literal(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
@@ -121,7 +125,7 @@ public static class CodeGenerator
 
     private static string Verb(GrammarVerb v, IReadOnlySet<string> enums)
     {
-        var parameters = v.OrderedParameters().Select(x => $"{(x.IsOut ? "out " : "")}{x.Param.Type} {Ident(x.Param.Name)}");
+        var parameters = v.OrderedParameters().Select(x => $"{Suggestion(v.Annotations, x.Param.Name)}{(x.IsOut ? "out " : "")}{x.Param.Type} {Ident(x.Param.Name)}");
         var returns = v.Outputs.FirstOrDefault(o => o.Returns)?.Type ?? "void";
         var attributes = new[] { $"    [Verb({string.Join(", ", v.Aliases.Select(Literal))})]" }
             .Concat(v.Annotations.Contains("command") ? ["    [Command]"] : [])
@@ -143,6 +147,7 @@ public static class CodeGenerator
     {
         var fields = r.Fields.Select(f => string.Join("\n", new[]
             {
+                Suggestion(NodeAnnotations(g, r.Name), f.Name) is { Length: > 0 } sg ? $"    {sg.TrimEnd()}" : null,
                 f.Regex is null ? null : $"    [RegexConstraint({Literal(f.Regex)})]",
                 f.Validator is null ? null : $"    [SemanticValidation(typeof({f.Validator.Split('.')[0]}), {Literal(f.Validator.Split('.')[1])})]",
                 $"    public {f.Type} {Ident(f.Name)} {{ get; {(f.Mutable ? "set" : "init")}; }} = default!;",

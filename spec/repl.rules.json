@@ -1,0 +1,28 @@
+{
+  "rules": [
+    {
+      "id": "self.path-params",
+      "code": "SELF001",
+      "kind": "require-annotation",
+      "select": "params",
+      "type": "string",
+      "nameMatches": "(?i)(path|file|assembly|grammar|spec|rules|references)",
+      "require": "suggest:{name}=*",
+      "description": "String parameters whose names look like paths must declare a source with [Suggest].",
+      "message": "{where}: a path-like input must say where its values come from; add [Suggest(\"assemblies\")] or [Suggest(\"files:*.json\")] to the parameter ({detail})"
+    },
+    {
+      "id": "self.path-fields",
+      "code": "SELF002",
+      "kind": "require-annotation",
+      "select": "fields",
+      "nodeKind": "record",
+      "when": "tag:input",
+      "type": "string",
+      "nameMatches": "(?i)(path|file|assembly|grammar|spec|rules|references)",
+      "require": "suggest:{name}=*",
+      "description": "String fields of records tagged [Tag(\"input\")] whose names look like paths must declare a source.",
+      "message": "{where}: a path-like field must say where its values come from; add [property: Suggest(\"files:*.json\")] to it ({detail})"
+    }
+  ]
+}

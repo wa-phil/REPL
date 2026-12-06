@@ -57,7 +57,8 @@
       "aliases": [],
       "annotations": [
         "command",
-        "flow-tail:diff"
+        "flow-tail:diff",
+        "suggest:grammar=files:*.json"
       ],
       "inputs": [
         {
@@ -148,7 +149,8 @@
       "annotations": [
         "command",
         "flow-start:author",
-        "flow-start:build"
+        "flow-start:build",
+        "suggest:path=files:*.json"
       ],
       "inputs": [
         {
@@ -175,7 +177,9 @@
         "command",
         "flow-start:check",
         "flow-start:diff",
-        "flow-start:extract"
+        "flow-start:extract",
+        "suggest:assembly=assemblies",
+        "suggest:references=assemblies"
       ],
       "inputs": [
         {
@@ -292,6 +296,11 @@
   ],
   "externals": [],
   "annotations": {
+    "CheckOptions": [
+      "suggest:Rules=files:*.json",
+      "suggest:Spec=files:*.json",
+      "tag:input"
+    ],
     "Workbench": [
       "state:singleton"
     ]

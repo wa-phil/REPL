@@ -23,6 +23,15 @@ public sealed class SelfHostingTests : IDisposable
     }
 
     [Fact]
+    public void REPL_AlsoPassesItsOwnProjectRules_TheSameFileTheBuildStepUses()
+    {
+        var (code, output, error) = Cli("validate", "--assembly", Repl, "--grammar", Spec, "--rules", Path.Combine(ConsumerBuildFixture.RepoRoot, "spec", "repl.rules.json"));
+
+        Assert.True(code == 0, output + error);
+        Assert.Contains("8 nodes, 6 rules, no violations", output);
+    }
+
+    [Fact]
     public void TheCheckedInSpec_EqualsAFreshExtractionFromTheRunningTool()
     {
         var fresh = GrammarFromGraphBuilder.Build(ReflectionGraphBuilder.Build(typeof(Workbench).Assembly)).Serialize();

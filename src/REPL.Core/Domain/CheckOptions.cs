@@ -6,10 +6,10 @@ namespace REPL.Core;
 /// How to validate: an optional grammar file whose flows are the expected spec, optional rule files (`;`-separated: .json templates or plugin
 /// assemblies), and rule codes to switch off (`;`-separated). A record, so the interactive session can collect it with a form.
 /// </summary>
-[Node]
+[Node, Tag("input")]
 public sealed record CheckOptions(
-    string? Spec = null,
-    string? Rules = null,
+    [property: Suggest("files:*.json")] string? Spec = null,
+    [property: Suggest("files:*.json")] string? Rules = null,
     [property: RegexConstraint(CheckOptions.CodeList)] string? Disable = null)
 {
     /// <summary>`;`-separated rule codes: letters and digits, starting with a letter.</summary>

@@ -40,7 +40,7 @@
       <_ReplSelfDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</_ReplSelfDotnet>
       <_ReplSelfDotnet Condition="'$(_ReplSelfDotnet)' == ''">dotnet</_ReplSelfDotnet>
     </PropertyGroup>
-    <Exec Command="&quot;$(_ReplSelfDotnet)&quot; &quot;$(TargetPath)&quot; validate --assembly &quot;$(TargetPath)&quot;" IgnoreExitCode="true">
+    <Exec Command="&quot;$(_ReplSelfDotnet)&quot; &quot;$(TargetPath)&quot; validate --rules &quot;$(MSBuildProjectDirectory)/../spec/repl.rules.json&quot; --assembly &quot;$(TargetPath)&quot;" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="_ReplSelfExit" />
     </Exec>
     <Error Condition="'$(_ReplSelfExit)' != '0'" Text="REPL failed its own validation (see the REPL errors above). Fix them, or bypass once with -p:ReplSelfValidate=false when the broken rule is what blocks building the tool." />

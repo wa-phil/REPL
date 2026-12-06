@@ -37,8 +37,25 @@ public static class GrammarValidator
                 .Select(a => $"verb {on.Key}.{v.Name}: alias '{a}' collides with a verb name"));
         });
 
-        return duplicates.Concat(annotationTargets).Concat(fieldErrors).Concat(enumErrors)
+        var suggestions = g.Annotations.SelectMany(kv => kv.Value.Where(a => a.StartsWith("suggest:")).Select(a => SuggestionProblem($"{kv.Key}", a,
+                g.Records.FirstOrDefault(r => r.Name == kv.Key)?.Fields.Where(f => IsText(f.Type)).Select(f => f.Name))))
+            .Concat(g.Verbs.SelectMany(v => v.Annotations.Where(a => a.StartsWith("suggest:")).Select(a => SuggestionProblem($"verb {v.On}.{v.Name}", a,
+                v.Inputs.Where(i => IsText(i.Type)).Select(i => i.Name))))).OfType<string>();
+
+        return duplicates.Concat(suggestions).Concat(annotationTargets).Concat(fieldErrors).Concat(enumErrors)
             .Concat(verbErrors).Concat(overloads).Concat(aliasClashes).ToArray();
+    }
+
+    private static bool IsText(string type) => TypeNames.Identity(TypeNames.Normalize(type)) == "string";
+
+    private static string? SuggestionProblem(string where, string annotation, IEnumerable<string>? textInputs)
+    {
+        var body = annotation["suggest:".Length..];
+        var eq = body.IndexOf('=');
+        var name = eq < 0 ? body : body[..eq];
+        return eq <= 0 || eq == body.Length - 1 ? $"{where}: '{annotation}' must look like suggest:Name=source"
+            : textInputs is null || !textInputs.Contains(name) ? $"{where}: '{annotation}' names '{name}', which is not a string input"
+            : null;
     }
 
     private static IEnumerable<string> Dupes(string where, IEnumerable<string> names, string what) =>

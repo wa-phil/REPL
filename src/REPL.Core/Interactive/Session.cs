@@ -32,8 +32,30 @@ public sealed class Session
     public Session(RuntimeModel model, REPL.Attributes.IReplDispatcher dispatcher, IPrompter prompter, History? history = null) : this(prompter, history) =>
         Add(new LoadedProgram(model.Assembly.GetName().Name ?? "assembly", null, model, dispatcher, prompter));
 
+    private static readonly string[] SkippedDirectories = ["bin", "obj", "node_modules"];
+
+    /// <summary>Values for a `[Suggest]` source: `assemblies` (loaded paths) or `files:&lt;glob&gt;` under the working directory; null for an unknown source.</summary>
+    public IReadOnlyList<string>? Suggest(string source) =>
+        source == "assemblies" ? _programs.Where(p => p.Path is not null).Select(p => p.Path!).ToArray()
+        : source.StartsWith("files:") ? FindFiles(WorkingDirectory, source["files:".Length..], 4).Take(100).ToArray()
+        : null;
+
+    private static IEnumerable<string> FindFiles(string directory, string glob, int depth)
+    {
+        try
+        {
+            var here = Directory.GetFiles(directory, glob).OrderBy(f => f, StringComparer.OrdinalIgnoreCase);
+            var below = depth == 0 ? [] : Directory.GetDirectories(directory)
+                .Where(d => System.IO.Path.GetFileName(d) is { } n && !n.StartsWith('.') && !SkippedDirectories.Contains(n))
+                .OrderBy(d => d, StringComparer.OrdinalIgnoreCase).SelectMany(d => FindFiles(d, glob, depth - 1));
+            return here.Concat(below);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { return []; }
+    }
+
     public LoadedProgram Add(LoadedProgram program)
     {
+        program.Suggestions = Suggest;
         _programs.Add(program);
         _index = new CommandIndex(_programs.Select(p => (p.Name, p.Model.Graph)));
         return program;

@@ -1,0 +1,10 @@
+{
+  "nouns": ["Tool"],
+  "records": [ { "name": "Request", "fields": [ { "name": "Path", "type": "string?" }, { "name": "Label", "type": "string" } ] } ],
+  "annotations": { "Request": ["suggest:Path=files:*.json", "tag:input"] },
+  "verbs": [
+    { "name": "Open", "on": "Tool", "annotations": ["suggest:target=assemblies", "suggest:extra=assemblies"],
+      "inputs": [ { "name": "target", "type": "string" }, { "name": "extra", "type": "string?" }, { "name": "count", "type": "int" } ],
+      "outputs": [ { "name": "result", "type": "string", "returns": true } ] }
+  ]
+}

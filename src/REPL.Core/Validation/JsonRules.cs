@@ -94,23 +94,43 @@ public static class JsonRules
     private static bool Has(IEnumerable<string> annotations, string wanted) =>
         wanted.EndsWith('*') ? annotations.Any(a => a.StartsWith(wanted[..^1])) : annotations.Contains(wanted);
 
+    private static readonly string[] Selections = ["nodes", "verbs", "params", "fields"];
+
+    private sealed record Item(string Where, IReadOnlyList<string> Annotations, string Name, string? Type);
+
+    private static IEnumerable<Item> Select(TypeGraph g, string select, string? kind) =>
+        g.Nodes.Where(n => kind is null || n.Kind.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase)).SelectMany(n => select switch
+        {
+            "nodes" => [new Item(n.Name, n.Annotations, n.Name, null)],
+            "verbs" => n.Verbs.Select(v => new Item($"{n.Name}.{v.Signature}", v.Annotations, v.Name, null)),
+            "params" => n.Verbs.SelectMany(v => v.Params.Where(p => p.Role == TypeGraphRole.Input).Select(p => new Item($"{n.Name}.{v.Signature} '{p.Name}'", v.Annotations, p.Name, p.Type))),
+            _ => n.Fields.Select(f => new Item($"{n.Name}.{f.Name}", n.Annotations, f.Name, f.Type)),
+        });
+
     private static (Func<TypeGraph, IEnumerable<(string, string)>>?, string, string[]) RequireAnnotation(JsonElement e, string where)
     {
         var select = Str(e, "select");
         var require = Str(e, "require");
         var when = Str(e, "when");
         var kind = Str(e, "nodeKind");
+        var nameMatches = Str(e, "nameMatches");
+        var type = Str(e, "type");
+        var inputs = select is "params" or "fields";
         var problems = new[]
         {
-            select is not ("nodes" or "verbs") ? $"{where}: \"select\" must be nodes or verbs" : null,
+            select is null || !Selections.Contains(select) ? $"{where}: \"select\" must be one of {string.Join(", ", Selections)}" : null,
             require is null ? $"{where}: missing \"require\"" : null,
+            nameMatches is not null && !IsRegex(nameMatches) ? $"{where}: \"nameMatches\" is not a valid regular expression" : null,
+            (nameMatches is not null || type is not null) && !inputs ? $"{where}: \"nameMatches\" and \"type\" apply only to params and fields" : null,
         }.OfType<string>().ToArray();
         if (problems.Length > 0) return (null, "", problems);
-        bool Applies(IEnumerable<string> a) => when is null || Has(a, when);
-        return (g => g.Nodes.Where(n => kind is null || n.Kind.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase)).SelectMany(n => select == "nodes"
-                ? (Applies(n.Annotations) && !Has(n.Annotations, require!) ? [(n.Name, $"requires annotation '{require}'")] : [])
-                : n.Verbs.Where(v => Applies(v.Annotations) && !Has(v.Annotations, require!)).Select(v => ($"{n.Name}.{v.Signature}", $"requires annotation '{require}'"))),
-            $"{select} {(when is null ? "" : $"with '{when}' ")}require annotation '{require}'", []);
+        var names = nameMatches is null ? null : new Regex(nameMatches);
+        static string Fill(string text, string name) => text.Replace("{name}", name);
+        return (g => Select(g, select!, kind)
+                .Where(i => (names is null || names.IsMatch(i.Name)) && (type is null || (i.Type is not null && TypeNames.Identity(i.Type) == type)))
+                .Where(i => (when is null || Has(i.Annotations, Fill(when, i.Name))) && !Has(i.Annotations, Fill(require!, i.Name)))
+                .Select(i => (i.Where, $"requires annotation '{Fill(require!, i.Name)}'")),
+            $"{select} {(nameMatches is null ? "" : $"named {nameMatches} ")}{(when is null ? "" : $"with '{when}' ")}require annotation '{require}'", []);
     }
 
     private static (Func<TypeGraph, IEnumerable<(string, string)>>?, string, string[]) ForbidType(JsonElement e, string where)

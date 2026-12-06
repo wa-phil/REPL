@@ -20,7 +20,7 @@ public sealed partial class TypeGraph
 
     /// <summary>Compares this implementation with a grammar (the specification), in both directions.</summary>
     [Command, FlowTail("diff")]
-    public IReadOnlyList<DiffEntry> Diff(string grammar, bool ignoreNullability) =>
+    public IReadOnlyList<DiffEntry> Diff([Suggest("files:*.json")] string grammar, bool ignoreNullability) =>
         GraphDiff.Compare(GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar))), this, ignoreNullability);
 
     /// <summary>Recovers the grammar this implementation corresponds to.</summary>

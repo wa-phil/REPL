@@ -10,7 +10,7 @@ public sealed record FormResult(bool Ok, object? Value)
 }
 
 /// <summary>What a form needs to know about the program: the graph (field constraints) and the live assembly (validator methods).</summary>
-public sealed record FormContext(TypeGraph Graph, Assembly Assembly)
+public sealed record FormContext(TypeGraph Graph, Assembly Assembly, Func<string, IReadOnlyList<string>?>? Suggest = null)
 {
     public Func<object?, bool>? Validator(string spec) =>
         spec.Split('.') is [var type, var method] &&
@@ -27,11 +27,12 @@ public sealed record FormContext(TypeGraph Graph, Assembly Assembly)
 public sealed class FormRunner(IPrompter prompter, FormContext context)
 {
     /// <param name="optional">The type was declared nullable (`string?`): a blank answer means none.</param>
-    public FormResult Read(Type type, string label, TypeGraphField? field = null, bool optional = false) =>
-        Nullable.GetUnderlyingType(type) is not null ? ReadScalar(type, label, field, optional)
+    /// <param name="source">Where this string input's values come from (`assemblies`, `files:*.json`), when its declaration says so.</param>
+    public FormResult Read(Type type, string label, TypeGraphField? field = null, bool optional = false, string? source = null) =>
+        Nullable.GetUnderlyingType(type) is not null ? ReadScalar(type, label, field, optional, null)
         : type == typeof(bool) ? ReadChoice(type, label, ["True", "False"], false)
         : type.IsEnum ? ReadChoice(type, label, Enum.GetNames(type), type.IsDefined(typeof(FlagsAttribute), false))
-        : IsScalar(type) ? ReadScalar(type, label, field, optional || field is { Type: var t } && t.EndsWith('?') && !type.IsValueType)
+        : IsScalar(type) ? ReadScalar(type, label, field, optional || field is { Type: var t } && t.EndsWith('?') && !type.IsValueType, type == typeof(string) ? source : null)
         : ElementType(type) is { } element ? ReadCollection(type, element, label)
         : context.Graph.NodeByName(type.Name) is { Kind: TypeGraphKind.Record } node ? ReadRecord(type, node, label)
         : Unsupported(type);
@@ -62,15 +63,26 @@ public sealed class FormRunner(IPrompter prompter, FormContext context)
 
     private sealed record Attempt(FormResult? Result);
 
-    private FormResult ReadScalar(Type type, string label, TypeGraphField? field, bool optional) =>
-        Loop.Until(new Attempt(null), _ => TryOnce(type, label, field, optional), a => a.Result is not null).Result!;
-
-    private Attempt TryOnce(Type type, string label, TypeGraphField? field, bool optional)
+    private FormResult ReadScalar(Type type, string label, TypeGraphField? field, bool optional, string? source)
     {
-        var line = prompter.Line($"{label} ({TypeNames.NameOf(type)}{(optional ? "?" : "")}): ");
+        var suggestions = source is null ? null : context.Suggest?.Invoke(source);
+        if (source is not null && suggestions is null) prompter.Print($"  (no suggestions: unknown source '{source}')");
+        return Loop.Until(new Attempt(null), _ => TryOnce(type, label, field, optional, source, suggestions), a => a.Result is not null).Result!;
+    }
+
+    private Attempt TryOnce(Type type, string label, TypeGraphField? field, bool optional, string? source, IReadOnlyList<string>? suggestions)
+    {
+        var line = suggestions is { Count: > 0 } ? Suggested(label, source!, suggestions, optional) : prompter.Line($"{label} ({TypeNames.NameOf(type)}{(optional ? "?" : "")}): ");
         if (line is null) return new Attempt(FormResult.Cancelled);
         if (optional && line.Length == 0 && !type.IsValueType) return new Attempt(new FormResult(true, null));
         return Problem(type, line, field, out var value) is { } problem ? Retry(problem) : new Attempt(new FormResult(true, value));
+    }
+
+    private string? Suggested(string label, string source, IReadOnlyList<string> suggestions, bool optional)
+    {
+        var picked = prompter.ChooseOrType($"{label} ({source})", suggestions, optional);
+        if (picked is not null) prompter.Print($"  {label}: {(picked.Length == 0 ? "(none)" : picked)}");
+        return picked;
     }
 
     private Attempt Retry(string problem)
@@ -130,7 +142,8 @@ public sealed class FormRunner(IPrompter prompter, FormContext context)
         {
             if (!acc.Ok) return acc;
             var property = type.GetProperty(f.Name);
-            var result = property is null ? FormResult.Cancelled : Read(property.PropertyType, f.Name, f);
+            var source = node.Annotations.FirstOrDefault(a => a.StartsWith($"suggest:{f.Name}=")) is { } sa ? sa[(sa.IndexOf('=') + 1)..] : null;
+            var result = property is null ? FormResult.Cancelled : Read(property.PropertyType, f.Name, f, false, source);
             if (result.Ok) acc.Values[f.Name] = result.Value;
             return (acc.Values, result.Ok);
         });
