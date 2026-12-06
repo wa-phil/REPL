@@ -4,18 +4,48 @@ using REPL.Attributes;
 
 namespace REPL.Core;
 
-/// <summary>Loads a consumer assembly for execution, resolving its package dependencies from its deps.json.</summary>
-public static class RuntimeLoader
+/// <summary>
+/// Assemblies are loaded from bytes, never memory-mapped, so rebuilding a loaded assembly cannot crash the tool.
+/// One collectible load context per program: its own dependencies come from its <c>deps.json</c>, while <c>REPL.Attributes</c> (and the
+/// framework) come from the tool, so dispatcher types stay assignable. Same-named assemblies can coexist, and a rebuilt one can be reloaded.
+/// </summary>
+public sealed class LoadedAssembly : IDisposable
 {
-    public static Assembly Load(string path)
+    private sealed class Context(string path) : AssemblyLoadContext(System.IO.Path.GetFileNameWithoutExtension(path), isCollectible: true)
     {
-        var full = Path.GetFullPath(path);
-        var resolver = new AssemblyDependencyResolver(full);
-        AssemblyLoadContext.Default.Resolving += (context, name) =>
-            resolver.ResolveAssemblyToPath(name) is { } found ? context.LoadFromAssemblyPath(found) : null;
-        return AssemblyLoadContext.Default.LoadFromAssemblyPath(full);
+        private readonly AssemblyDependencyResolver _resolver = new(path);
+
+        protected override Assembly? Load(AssemblyName name) =>
+            name.Name == "REPL.Attributes" ? null
+            : _resolver.ResolveAssemblyToPath(name) is { } found ? FromBytes(found) : null;
+
+        public Assembly FromBytes(string file) => LoadFromStream(new MemoryStream(File.ReadAllBytes(file)));
     }
 
+    private readonly Context _context;
+
+    public Assembly Assembly { get; }
+    public string Path { get; }
+
+    private LoadedAssembly(Context context, Assembly assembly, string path)
+    {
+        _context = context;
+        Assembly = assembly;
+        Path = path;
+    }
+
+    public static LoadedAssembly Open(string path)
+    {
+        var full = System.IO.Path.GetFullPath(path);
+        var context = new Context(full);
+        return new LoadedAssembly(context, context.FromBytes(full), full);
+    }
+
+    public void Dispose() => _context.Unload();
+}
+
+public static class RuntimeLoader
+{
     /// <summary>
     /// The assembly's own <see cref="IReplDispatcher"/> (a generated <c>ReplDispatcher</c>), or reflection when it has none.
     /// A type that implements the interface by name but is not assignable means a second copy of REPL.Attributes: fail loudly.

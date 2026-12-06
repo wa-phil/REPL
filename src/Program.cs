@@ -19,6 +19,7 @@ class Program
     static string? grammar;
     static string? graph;
     static string? assembly;
+    static readonly List<string> assemblyList = new();
     static string? outPath;
     static string? ns;
     static string? references;
@@ -108,13 +109,11 @@ class Program
 
     static int InteractiveCommand()
     {
-        if (string.IsNullOrEmpty(assembly) || !File.Exists(assembly)) return Fail("interactive requires an existing --assembly <dll>.");
-        var loaded = RuntimeLoader.Load(assembly);
-        var model = new RuntimeModel(loaded, ReflectionGraphBuilder.Build(loaded, ns));
         var rich = !Console.IsInputRedirected && !Console.IsOutputRedirected;
         IPrompter prompter = rich ? new TerminalPrompter(new ConsoleTerminal()) : new PlainPrompter(Console.In, Console.Out);
         var history = string.IsNullOrEmpty(historyFile) ? new History() : History.Load(historyFile);
-        return new Session(model, RuntimeLoader.Dispatcher(model), prompter, history).Run();
+        var session = new Session(prompter, history);
+        return assemblyList.All(a => session.Load(a, ns)) ? session.Run() : 2;
     }
 
     static int GenerateCommand()
@@ -290,7 +289,7 @@ class Program
             { "version|v", "Print the version and exit.", v => showVersion = v != null },
             { "grammar|g=", "Path to the JSON grammar file.", v => grammar = v },
             { "graph|G=", "Path to a type graph JSON artifact.", v => graph = v },
-            { "assembly|a=", "Path to the compiled assembly.", v => assembly = v },
+            { "assembly|a=", "Path to the compiled assembly.", v => { assembly = v; assemblyList.Add(v); } },
             { "out|o=", "Output path (file or directory).", v => outPath = v },
             { "references|r=", "Semicolon-separated extra dependency assemblies (with --assembly).", v => references = v },
             { "from=", "With `inspect flow add|update`: a flow head, `Type` or `Type.Verb` (repeatable).", v => fromEndpoints.Add(v) },
