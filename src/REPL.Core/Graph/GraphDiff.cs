@@ -24,7 +24,8 @@ public static class GraphDiff
             .Select(n => new DiffEntry(DiffChange.Extra, n.Name, $"{n.Kind.ToString().ToLowerInvariant()} not in spec"));
         var changed = spec.Nodes.Where(n => implNames.Contains(n.Name))
             .SelectMany(s => CompareNode(s, impl.NodeByName(s.Name)!));
-        return missing.Concat(extra).Concat(changed).ToArray();
+        return missing.Concat(extra).Concat(changed)
+            .Concat(Sets("(externals)", "external type", spec.Externals, impl.Externals)).ToArray();
     }
 
     private static IEnumerable<DiffEntry> CompareNode(TypeGraphNode s, TypeGraphNode i)

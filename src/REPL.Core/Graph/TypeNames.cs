@@ -26,7 +26,17 @@ public static class TypeNames
         "List", "IList", "IReadOnlyList", "IEnumerable", "ICollection", "IReadOnlyCollection",
         "Dictionary", "IReadOnlyDictionary", "HashSet", "ISet", "Task", "ValueTask",
         "DateTime", "DateTimeOffset", "TimeSpan", "DateOnly", "TimeOnly", "Guid", "Uri",
+        "CancellationToken", "Stream", "IAsyncEnumerable", "IDisposable", "Exception", "Version",
     };
+
+    /// <summary>Library value types, for which a trailing <c>?</c> is a real <c>Nullable&lt;T&gt;</c>.</summary>
+    public static readonly IReadOnlySet<string> LibraryValueTypes = new HashSet<string>
+    {
+        "DateTime", "DateTimeOffset", "TimeSpan", "DateOnly", "TimeOnly", "Guid", "CancellationToken",
+    };
+
+    /// <summary>Removes insignificant whitespace so equal types compare equal (<c>Dictionary&lt;string, int&gt;</c>).</summary>
+    public static string Normalize(string typeName) => Regex.Replace(typeName, @"\s+", "");
 
     private static readonly Regex Identifier = new(@"[A-Za-z_][A-Za-z0-9_]*", RegexOptions.Compiled);
 

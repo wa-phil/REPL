@@ -12,6 +12,7 @@ public static class GrammarGraphBuilder
     {
         var errors = GrammarValidator.Validate(grammar);
         if (errors.Count > 0) throw new GrammarException(errors);
+        grammar = grammar.Normalized();
 
         var nouns = grammar.Nouns.Aggregate(new TypeGraphBuilder(), (b, n) => b.AddNode(n, TypeGraphKind.Noun));
         var records = grammar.Records.Aggregate(nouns, (b, r) =>
@@ -21,13 +22,13 @@ public static class GrammarGraphBuilder
             e.Values.Aggregate(b.AddNode(e.Name, TypeGraphKind.Enum), (acc, v) => acc.AddValue(e.Name, v)));
         var annotated = grammar.Annotations.Aggregate(enums, (b, kv) =>
             kv.Value.Aggregate(b, (acc, a) => acc.AddAnnotation(kv.Key, a)));
-        return grammar.Verbs.Aggregate(annotated, (b, v) => b.AddVerb(v.On, ToVerb(v))).Build();
+        var withExternals = grammar.Externals.Aggregate(annotated, (b, e) => b.AddExternal(e));
+        return grammar.Verbs.Aggregate(withExternals, (b, v) => b.AddVerb(v.On, ToVerb(v))).Build();
     }
 
     private static TypeGraphVerb ToVerb(GrammarVerb v) =>
         new(v.Name,
-            v.Inputs.Select(i => new TypeGraphParam(i.Name, i.Type, TypeGraphRole.Input))
-                .Concat(v.Outputs.Where(o => o.Out).Select(o => new TypeGraphParam(o.Name, o.Type, TypeGraphRole.Out))),
+            v.OrderedParameters().Select(x => new TypeGraphParam(x.Param.Name, x.Param.Type, x.IsOut ? TypeGraphRole.Out : TypeGraphRole.Input)),
             v.Outputs.FirstOrDefault(o => o.Returns)?.Type,
             v.Aliases,
             v.Annotations);

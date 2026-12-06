@@ -1,0 +1,16 @@
+{
+  "nouns": ["Parser"],
+  "records": [ { "name": "Table", "fields": [
+    { "name": "Counts", "type": "Dictionary<string, int>" },
+    { "name": "Pairs", "type": "List< Dictionary<string,long> >" } ] } ],
+  "verbs": [
+    { "name": "TryParse", "on": "Parser",
+      "inputs": [ { "name": "text", "type": "string", "position": 1 } ],
+      "outputs": [
+        { "name": "result", "type": "bool", "returns": true },
+        { "name": "value", "type": "int", "out": true, "position": 0 } ] },
+    { "name": "Load", "on": "Parser",
+      "inputs": [ { "name": "token", "type": "CancellationToken" }, { "name": "input", "type": "Stream" } ],
+      "outputs": [ { "name": "result", "type": "Task<Table>", "returns": true } ] }
+  ]
+}

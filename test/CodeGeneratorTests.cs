@@ -1,7 +1,4 @@
 using System.Reflection;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using REPL.Attributes;
 using REPL.Core;
 
 namespace REPL.Tests;
@@ -19,31 +16,15 @@ public sealed class CodeGeneratorTests : IDisposable
 
     private static IEnumerable<string> CorpusFiles() =>
         Directory.GetFiles(Samples, "*.json", SearchOption.AllDirectories)
-            .Select(f => Path.GetRelativePath(Samples, f)).OrderBy(f => f, StringComparer.Ordinal);
+            .Select(f => Path.GetRelativePath(Samples, f)).Where(f => !f.StartsWith("Consumer"))
+            .OrderBy(f => f, StringComparer.Ordinal);
 
     public static TheoryData<string> Corpus() => new(CorpusFiles());
 
-    private (string Dll, string Ns) Compile(IEnumerable<GeneratedFile> files, string ns)
-    {
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Append(typeof(NodeAttribute).Assembly.Location)
-            .Select(p => MetadataReference.CreateFromFile(p));
-        var compilation = CSharpCompilation.Create(
-            $"Gen_{ns}",
-            files.Select(f => CSharpSyntaxTree.ParseText(f.Content, path: f.Name)),
-            references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        var dll = Path.Combine(_dir, $"{ns}.dll");
-        var result = compilation.Emit(dll);
-        Assert.True(result.Success, string.Join("\n", result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
-        return (dll, ns);
-    }
+    private (string Dll, string Ns) Compile(IEnumerable<GeneratedFile> files, string ns) =>
+        (TestCompiler.Compile(_dir, $"Gen_{ns}", files.Select(f => (f.Name, f.Content))), ns);
 
-    private static TypeGraph Reflect(string dll, string ns)
-    {
-        using var inspector = AssemblyInspector.Open(dll, [typeof(NodeAttribute).Assembly.Location]);
-        return ReflectionGraphBuilder.Build(inspector.Assembly, ns);
-    }
+    private static TypeGraph Reflect(string dll, string ns) => TestCompiler.Reflect(dll, ns);
 
     [Theory]
     [MemberData(nameof(Corpus))]
@@ -72,7 +53,7 @@ public sealed class CodeGeneratorTests : IDisposable
         var grammar = GrammaticalFile.Deserialize(File.ReadAllText(Path.Combine(Samples, file)));
         var ns = "V" + Path.GetFileNameWithoutExtension(file);
         var (dll, _) = Compile(CodeGenerator.Generate(grammar, ns), ns);
-        using var inspector = AssemblyInspector.Open(dll, [typeof(NodeAttribute).Assembly.Location]);
+        using var inspector = AssemblyInspector.Open(dll, [TestCompiler.AttributesDll]);
 
         var violations = RuleEngine.Run(ReflectionGraphBuilder.Build(inspector.Assembly, ns), GrammarGraphBuilder.Build(grammar), inspector.Assembly);
 

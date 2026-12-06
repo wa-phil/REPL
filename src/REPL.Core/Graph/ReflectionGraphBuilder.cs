@@ -12,14 +12,44 @@ public static class ReflectionGraphBuilder
     private const string AttributeNamespace = "REPL.Attributes.";
 
     /// <param name="includeNamespace">When set, only <c>[Node]</c> types in exactly this namespace are included.</param>
-    public static TypeGraph Build(Assembly assembly, string? includeNamespace = null) =>
-        SafeGetTypes(assembly)
-            .Where(t => IsNode(t, includeNamespace))
-            .Aggregate(new TypeGraphBuilder(), AddType)
-            .Build();
-
-    private static TypeGraphBuilder AddType(TypeGraphBuilder builder, Type type)
+    /// <exception cref="GraphBuildException">Node names collide, or flow attributes sit on a method that is not a verb.</exception>
+    public static TypeGraph Build(Assembly assembly, string? includeNamespace = null)
     {
+        var types = SafeGetTypes(assembly).Where(t => IsNode(t, includeNamespace)).ToArray();
+        var errors = Collisions(types).Concat(types.SelectMany(OrphanFlowMethods)).ToArray();
+        if (errors.Length > 0) throw new GraphBuildException(errors);
+        var subject = assembly.GetName().Name;
+        return types.Aggregate(new TypeGraphBuilder(), (b, t) => AddType(b, t, subject)).Build();
+    }
+
+    private static IEnumerable<string> Collisions(Type[] types) =>
+        types.GroupBy(t => t.Name).Where(g => g.Count() > 1)
+            .Select(g => $"node name '{g.Key}' is used by {string.Join(" and ", g.Select(t => t.FullName))}; node names must be unique (select one with --namespace)");
+
+    private static IEnumerable<string> OrphanFlowMethods(Type type) =>
+        type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName && !IsVerb(m) &&
+                        m.GetCustomAttributesData().Any(a => Named([a], "FlowStart").Any() || Named([a], "FlowTail").Any()))
+            .Select(m => $"{type.Name}.{m.Name}: has [FlowStart]/[FlowTail] but is not a [Verb] or [Command]");
+
+    // Library types are known by name; any other type from outside the subject assembly is recorded as an external.
+    private static IEnumerable<string> ExternalNames(Type t, string? subject) =>
+        t.IsByRef || t.IsArray ? ExternalNames(t.GetElementType()!, subject)
+        : t.IsGenericParameter || t.FullName == "System.Void" ? []
+        : t.IsGenericType && t.GetGenericTypeDefinition().FullName == "System.Nullable`1" ? ExternalNames(t.GetGenericArguments()[0], subject)
+        : (t.IsGenericType ? t.GetGenericArguments().SelectMany(a => ExternalNames(a, subject)) : [])
+            .Concat(!TypeNames.IsBuiltIn(t) && t.Assembly.GetName().Name != subject && !TypeNames.LibraryTypes.Contains(t.Name.Split('`')[0])
+                ? [t.Name.Split('`')[0]] : []);
+
+    private static IEnumerable<Type> SignatureTypes(Type type) =>
+        (KindOf(type) == TypeGraphKind.Record
+            ? type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(p => p.PropertyType)
+            : [])
+        .Concat(Verbs(type).SelectMany(m => m.GetParameters().Select(p => p.ParameterType).Append(m.ReturnType)));
+
+    private static TypeGraphBuilder AddType(TypeGraphBuilder builder, Type type, string? subject)
+    {
+        builder = SignatureTypes(type).SelectMany(t => ExternalNames(t, subject)).Aggregate(builder, (b, e) => b.AddExternal(e));
         var withNode = Annotations(type.GetCustomAttributesData())
             .Aggregate(builder.AddNode(type.Name, KindOf(type)), (b, a) => b.AddAnnotation(type.Name, a));
         var withMembers = type.IsEnum

@@ -11,6 +11,7 @@ public static class TypeGraphSerializer
     public static string Serialize(TypeGraph graph) =>
         new JsonObject
         {
+            ["externals"] = Strings(graph.Externals),
             ["nodes"] = new JsonArray(graph.Nodes
                 .OrderBy(n => n.Name, StringComparer.Ordinal)
                 .Select(n => (JsonNode)SerializeNode(n)).ToArray()),
@@ -22,7 +23,7 @@ public static class TypeGraphSerializer
         var nodes = doc.RootElement.TryGetProperty("nodes", out var array)
             ? array.EnumerateArray().Select(DeserializeNode).ToList()
             : [];
-        return new TypeGraph(nodes);
+        return new TypeGraph(nodes, StringItems(doc.RootElement, "externals").ToArray());
     }
 
     private static JsonArray Strings(IEnumerable<string> items) =>

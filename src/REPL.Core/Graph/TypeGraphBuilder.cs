@@ -1,10 +1,6 @@
 namespace REPL.Core;
 
-/// <summary>
-/// Incremental builder for a <see cref="TypeGraph"/>, shared by the grammar and reflection builders.
-/// <see cref="AddVerb"/> derives edges from a verb; <see cref="AddInput"/>/<see cref="AddReturn"/>/
-/// <see cref="AddOut"/> add bare edges. Targets are node names, never <see cref="Type"/>s.
-/// </summary>
+/// <summary>Incremental builder shared by the grammar and reflection builders; <see cref="AddVerb"/> derives edges from a verb.</summary>
 public sealed class TypeGraphBuilder
 {
     private sealed class NodeState
@@ -19,11 +15,17 @@ public sealed class TypeGraphBuilder
     }
 
     private readonly Dictionary<string, NodeState> _nodes = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _externals = new(StringComparer.Ordinal);
+
+    public TypeGraphBuilder AddExternal(string name)
+    {
+        _externals.Add(name);
+        return this;
+    }
 
     private NodeState State(string name) =>
         _nodes.TryGetValue(name, out var s) ? s : _nodes[name] = new NodeState();
 
-    /// <summary>Adds a node (idempotent); a non-default <paramref name="kind"/> overwrites the kind.</summary>
     public TypeGraphBuilder AddNode(string name, TypeGraphKind? kind = null)
     {
         var state = State(name);
@@ -47,7 +49,6 @@ public sealed class TypeGraphBuilder
     public TypeGraphBuilder AddOut(string on, string outTarget, string verb) =>
         Apply(on, s => s.Out.Add(new TypeGraphEdge(TypeGraphRole.Out, verb, outTarget)));
 
-    /// <summary>Records the verb on <paramref name="on"/> and adds the edges it implies.</summary>
     public TypeGraphBuilder AddVerb(string on, TypeGraphVerb verb)
     {
         Apply(on, s => s.Verbs.Add(verb));
@@ -62,11 +63,7 @@ public sealed class TypeGraphBuilder
         return this;
     }
 
-    /// <summary>
-    /// Produces the immutable graph. Nodes, edges, verbs and annotations are sorted so graphs built
-    /// from the grammar and from reflection compare equal regardless of enumeration order; fields
-    /// and enum values keep declared order, which is meaningful.
-    /// </summary>
+    /// <summary>Sorts nodes, edges, verbs and annotations so build order is irrelevant; fields and enum values keep declared order.</summary>
     public TypeGraph Build() => new(_nodes
         .OrderBy(kv => kv.Key, StringComparer.Ordinal)
         .Select(kv => new TypeGraphNode(
@@ -77,5 +74,5 @@ public sealed class TypeGraphBuilder
             kv.Value.Annotations,
             kv.Value.Fields,
             kv.Value.Values,
-            kv.Value.Verbs.OrderBy(v => v.Signature, StringComparer.Ordinal))));
+            kv.Value.Verbs.OrderBy(v => v.Signature, StringComparer.Ordinal))), _externals);
 }

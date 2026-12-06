@@ -9,13 +9,13 @@ You asked for an evaluation of the recorded plan (`docs/plan.md`, `docs/design.m
 |------|-------|----------|
 | 0 Baseline | done | 10 tests green at start; smoke test no longer hardcodes a path |
 | 1 Graph model | done | kinds, fields, enum values, aliases, ordered params, annotations; mutation tests break equivalence |
-| 1b Reverse path + diff | done | `grammar --assembly`, `diff`; each single mutation yields exactly one diff entry |
+| 1b Reverse path + diff | done | `grammar --assembly`, `diff`; each single mutation yields exactly one diff entry; `RoundTripTests` checks extract→diff-clean over real C# (out-before-input via `position`, externals, nullable value types, overloads, statics); name collisions and orphan flow attributes are rejected |
 | 2 Attributes | done | `REPL.Attributes` (plural namespace: `REPL.Attribute` would shadow `System.Attribute`); attribute-driven reflection |
-| 3 Build integration | done | `REPL.SDK` package + `.targets`; sample consumer fails then passes `dotnet build`; `REPL.Attributes` is a second csproj in the same package |
-| 4 Validators | done | REPL0001–0303 with golden-text tests (see design §7.1) |
+| 3 Build integration | done | `REPL.SDK` package + `.targets` (`-p:ReplGrammar=spec.json` forwards the spec); sample consumer fails then passes `dotnet build` for REPL0001 and REPL0100; `REPL.Attributes` is a second csproj in the same package |
+| 4 Validators | done | REPL0001–0303 with golden-text tests (see design §7.1); library/external types do not trip REPL0001 |
 | 5 Codegen | done (slice + catalog) | grammar → generate → Roslyn compile → reflect → equal, over `samples/` corpus; `ReplCatalog` for tab completion/forms. Dispatchers wait for the runtime |
 | 6 Inspect, docs | done | `inspect` report; docs refreshed |
-| later | not started | `interactive` terminal UI; richer `inspect` CRUD of flows |
+| open | not started | `interactive` terminal UI; richer `inspect` CRUD of flows |
 
 Decisions taken: definition of "implemented and reachable" as recommended (design §7.1); single package with `REPL.Attributes` as a
 second project; `MetadataLoadContext` for consumer assemblies; terminal UI deferred.

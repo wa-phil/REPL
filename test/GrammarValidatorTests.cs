@@ -35,4 +35,42 @@ public sealed class GrammarValidatorTests
             GrammarGraphBuilder.Build(GrammaticalFile.Deserialize("""{ "nouns": ["A", "A"], "verbs": [ { "name": "V", "on": "B" } ] }""")));
         Assert.Equal(2, ex.Errors.Count);
     }
+
+    [Theory]
+    [InlineData("string?")]
+    [InlineData("List<int>?")]
+    [InlineData("int[]?")]
+    [InlineData("List<string?>")]
+    [InlineData("Token?")]
+    public void NullableReferenceTypes_AreRejected(string type) =>
+        Assert.Contains(Errors($$"""{ "records": [ { "name": "Token", "fields": [] }, { "name": "R", "fields": [ { "name": "F", "type": "{{type}}" } ] } ] }"""),
+            e => e.Contains("nullable reference types are not part of the graph"));
+
+    [Theory]
+    [InlineData("int?")]
+    [InlineData("E?")]
+    [InlineData("DateTime?")]
+    [InlineData("List<int?>")]
+    [InlineData("Dictionary<string, int?>")]
+    public void NullableValueTypes_AreAccepted(string type) =>
+        Assert.Empty(Errors($$"""{ "enums": [ { "name": "E", "values": ["a"] } ], "records": [ { "name": "R", "fields": [ { "name": "F", "type": "{{type}}" } ] } ] }"""));
+
+    [Fact]
+    public void WhitespaceInTypeStrings_IsNormalisedInTheGraph()
+    {
+        var graph = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize("""{ "records": [ { "name": "R", "fields": [ { "name": "F", "type": "Dictionary< string , int >" } ] } ] }"""));
+
+        Assert.Equal("Dictionary<string,int>", graph.NodeByName("R")!.Fields.Single().Type);
+    }
+
+    [Theory]
+    [InlineData("""[ { "name": "a", "type": "int", "position": 1 } ]""", """[ { "name": "r", "type": "int", "returns": true }, { "name": "b", "type": "int", "out": true, "position": 1 } ]""")]
+    [InlineData("""[ { "name": "a", "type": "int", "position": 0 } ]""", """[ { "name": "b", "type": "int", "out": true } ]""")]
+    public void BadParameterPositions_AreRejected(string inputs, string outputs) =>
+        Assert.Contains(Errors($$"""{ "nouns": ["A"], "verbs": [ { "name": "V", "on": "A", "inputs": {{inputs}}, "outputs": {{outputs}} } ] }"""),
+            e => e.Contains("parameter positions"));
+
+    [Fact]
+    public void ExternalsDeclaredInTheGrammar_Resolve() =>
+        Assert.Empty(Errors("""{ "externals": ["HttpClient"], "nouns": ["A"], "verbs": [ { "name": "V", "on": "A", "inputs": [ { "name": "c", "type": "HttpClient" } ] } ] }"""));
 }

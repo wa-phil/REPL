@@ -1,0 +1,10 @@
+{
+  "nouns": ["Account", "Session"],
+  "records": [ { "name": "Credentials", "fields": [ { "name": "User", "type": "string" }, { "name": "Password", "type": "string" } ] } ],
+  "annotations": { "Account": ["flow-start:signin"], "Session": ["flow-tail:signin"] },
+  "verbs": [
+    { "name": "Login", "on": "Account",
+      "inputs": [ { "name": "credentials", "type": "Credentials" } ],
+      "outputs": [ { "name": "result", "type": "Session", "returns": true } ] }
+  ]
+}

@@ -24,6 +24,13 @@ public sealed class GrammarVerb
     [JsonPropertyName("annotations")]
     public string[] Annotations { get; set; } = [];
 
+    /// <summary>The verb's declared parameters (inputs and outs) in order: by <c>position</c> when given, else inputs then outs.</summary>
+    public IReadOnlyList<(GrammarParameter Param, bool IsOut)> OrderedParameters() =>
+        Inputs.Select(p => (Param: p, IsOut: false))
+            .Concat(Outputs.Where(o => o.Out).Select(o => (Param: o, IsOut: true)))
+            .OrderBy(x => x.Param.Position ?? int.MaxValue)
+            .ToArray();
+
     /// <summary>Input parameters flowing into the verb.</summary>
     [JsonPropertyName("inputs")]
     public GrammarParameter[] Inputs { get; set; } = [];

@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <ReplValidate Condition="'$(ReplValidate)' == ''">true</ReplValidate>
+    <!-- Optional: a grammar file that is the expected spec; flows are checked against it (REPL0100). -->
+    <ReplGrammar Condition="'$(ReplGrammar)' == ''"></ReplGrammar>
     <ReplToolDll>$(MSBuildThisFileDirectory)../tools/net10.0/REPL.dll</ReplToolDll>
   </PropertyGroup>
 
@@ -10,7 +12,10 @@
     <ItemGroup>
       <_ReplRef Include="@(ReferencePath)" Condition="'%(ReferencePath.FrameworkReferenceName)' == ''" />
     </ItemGroup>
-    <Exec Command="dotnet &quot;$(ReplToolDll)&quot; validate --assembly &quot;$(TargetPath)&quot; --references &quot;@(_ReplRef->'%(FullPath)', ';')&quot;" />
+    <PropertyGroup>
+      <_ReplGrammarArg Condition="'$(ReplGrammar)' != ''">--grammar &quot;$(ReplGrammar)&quot;</_ReplGrammarArg>
+    </PropertyGroup>
+    <Exec Command="dotnet &quot;$(ReplToolDll)&quot; validate $(_ReplGrammarArg) --assembly &quot;$(TargetPath)&quot; --references &quot;@(_ReplRef->'%(FullPath)', ';')&quot;" />
   </Target>
 
 </Project>

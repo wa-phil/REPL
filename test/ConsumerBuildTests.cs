@@ -17,13 +17,14 @@ public sealed class ConsumerBuildFixture : IDisposable
         if (pack.Code != 0) throw new InvalidOperationException("dotnet pack failed:" + Environment.NewLine + pack.Output);
     }
 
-    public (int Code, string Output) BuildConsumer(bool broken)
+    public (int Code, string Output) BuildConsumer(bool broken, string? spec = null)
     {
-        var dir = Path.Combine(Root, broken ? "broken" : "clean");
+        var dir = Path.Combine(Root, broken ? "broken" : spec is null ? "clean" : Path.GetFileNameWithoutExtension(spec));
         CopyDirectory(Path.Combine(RepoRoot, "samples", "Consumer"), dir);
         File.WriteAllText(Path.Combine(dir, "nuget.config"),
             $"""<configuration><packageSources><clear /><add key="local" value="{Path.Combine(Root, "feed")}" /></packageSources></configuration>""");
-        return Run(dir, "build", "-p:RestorePackagesPath=" + Path.Combine(Root, "pkgs"), $"-p:Broken={broken.ToString().ToLowerInvariant()}");
+        var grammar = spec is null ? "" : Path.Combine(dir, "spec", spec);
+        return Run(dir, "build", "-p:RestorePackagesPath=" + Path.Combine(Root, "pkgs"), $"-p:Broken={broken.ToString().ToLowerInvariant()}", $"-p:ReplGrammar={grammar}");
     }
 
     private static void CopyDirectory(string from, string to)
@@ -67,5 +68,22 @@ public sealed class ConsumerBuildTests(ConsumerBuildFixture fixture) : IClassFix
         Assert.NotEqual(0, code);
         Assert.Contains("error REPL0001", output);
         Assert.Contains("Service.Bad return: type 'Foo'", output);
+    }
+
+    [Fact]
+    public void SpecWithImplementedFlow_BuildsGreen()
+    {
+        var (code, output) = fixture.BuildConsumer(broken: false, spec: "complete-flow.json");
+
+        Assert.True(code == 0, output);
+    }
+
+    [Fact]
+    public void SpecWithMissingFlowMethod_FailsTheBuildWithTheIncompleteImplementationError()
+    {
+        var (code, output) = fixture.BuildConsumer(broken: false, spec: "incomplete-flow.json");
+
+        Assert.NotEqual(0, code);
+        Assert.Contains("error REPL0100: flow 'signin': incomplete implementation; missing, head to tail: method Session.Close(), type Done", output);
     }
 }

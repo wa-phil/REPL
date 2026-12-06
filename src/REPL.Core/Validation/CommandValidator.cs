@@ -25,7 +25,7 @@ public static class CommandValidator
 
     private static IEnumerable<Violation> UnknownTypes(TypeGraph graph)
     {
-        var nodes = graph.Nodes.Select(n => n.Name).ToHashSet();
+        var nodes = graph.Nodes.Select(n => n.Name).Concat(graph.Externals).ToHashSet();
         IEnumerable<Violation> Check(string where, string type) =>
             TypeNames.Identifiers(type)
                 .Where(id => !nodes.Contains(id) && !TypeNames.BuiltIns.Contains(id) && !TypeNames.LibraryTypes.Contains(id))

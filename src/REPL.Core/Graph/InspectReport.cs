@@ -7,7 +7,8 @@ public static class InspectReport
     {
         var nodes = graph.Nodes.SelectMany(RenderNode);
         var flows = FlowAnalysis.Analyze(graph).SelectMany(RenderFlow);
-        return string.Join("\n", new[] { $"Nodes ({graph.Nodes.Count})" }.Concat(nodes)
+        var externals = graph.Externals.Count == 0 ? [] : new[] { $"Externals: {string.Join(", ", graph.Externals)}" };
+        return string.Join("\n", new[] { $"Nodes ({graph.Nodes.Count})" }.Concat(nodes).Concat(externals)
             .Append($"Flows ({FlowAnalysis.Analyze(graph).Count})").Concat(flows)) + "\n";
     }
 

@@ -190,6 +190,27 @@ class Program
 
     static int Main(string[] args)
     {
+        try { return Run(args); }
+        catch (GraphBuildException ex)
+        {
+            ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"REPL : error REPL0400: {e}"));
+            return 1;
+        }
+        catch (GrammarException ex)
+        {
+            ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"REPL : error REPL0000: {e}"));
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"REPL : error REPL0999: {ex.GetType().Name}: {ex.Message}");
+            if (Environment.GetEnvironmentVariable("REPL_DEBUG") is not null) Console.Error.WriteLine(ex);
+            return 3;
+        }
+    }
+
+    static int Run(string[] args)
+    {
         var set = new OptionSet
         {
             { "version|v", "Print the version and exit.", v => showVersion = v != null },
@@ -225,10 +246,12 @@ class Program
                 break;
             case "inspect":
                 return InspectCommand();
-            default:
+            case null:
                 Console.WriteLine($"REPL {Version()} — read, evaluate, print, loop.");
                 Console.WriteLine("Usage: REPL <grammar|diff|generate|validate|interactive|inspect> [options]");
                 break;
+            default:
+                return Fail($"Unknown mode '{command}'. Modes: grammar, diff, generate, validate, interactive, inspect.");
         }
 
         return 0;

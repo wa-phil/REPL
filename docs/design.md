@@ -88,16 +88,18 @@ tests can assert the two graphs are equal. This fidelity is the linchpin of the 
 
 ### 4.3 Attribute library (consumers apply these)
 
-Attributes live in the package and are reflected over by `validate`:
+Namespace `REPL.Attributes` (plural: a namespace `REPL.Attribute` would shadow `System.Attribute`), shipped in the
+`REPL.Attributes` assembly and matched by full name during reflection:
 
-- `[Command]` — method is a user-exposed command.
-- `[FlowStart]` / `[FlowTail]` — head node+method and tail (type or method).
-- `[StateSingleton]` / `[StateFlowContext(Flow)]` — mutually exclusive; multi-flow context
-  must name each flow.
-- `[Form]`, `[RegexConstraint]` (field-level syntactic rules),
-  `[SemanticValidation(typeof(T), "Method")]` (field-level semantic validation).
-- Grammar annotations on types (nouns/verbs/records/enums) so reflection can reconstruct the
-  grammar-derived graph.
+- `[Node]` — type (class, record or enum) is a node. Only `[Node]` types are nodes; node names must be unique.
+- `[Verb(aliases...)]` / `[Command]` — method is a verb / a user-exposed command. Public instance and static methods; static is
+  recorded as the `static` annotation. Overloads are distinct verbs (name + parameter types).
+- `[FlowStart("f")]` / `[FlowTail("f")]` — head and tail of a flow, on a type or a verb. On a method without `[Verb]`/`[Command]` this is an error.
+- `[StateSingleton]` / `[StateFlowContext("f", ...)]` — mutually exclusive; flow context must name every flow it participates in.
+- `[RegexConstraint]` (field syntax), `[SemanticValidation(typeof(T), "Method")]` (field semantics), on record properties.
+
+Known limits: nullable reference annotations are not visible to reflection, so the grammar rejects `T?` on reference types;
+types from outside the subject assembly are recorded as `externals` (library types are known by name).
 
 ## 5. `REPL grammar` and `REPL generate` (former REPLDef functionality)
 

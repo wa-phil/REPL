@@ -14,9 +14,13 @@ public sealed class TypeGraph : IEquatable<TypeGraph>
     /// <summary>All nodes in the graph, in the order they were added.</summary>
     public IReadOnlyList<TypeGraphNode> Nodes { get; }
 
-    public TypeGraph(IEnumerable<TypeGraphNode> nodes)
+    /// <summary>Names of non-node, non-library types the implementation references (e.g. HttpClient); known, so not violations.</summary>
+    public IReadOnlyList<string> Externals { get; }
+
+    public TypeGraph(IEnumerable<TypeGraphNode> nodes, IEnumerable<string>? externals = null)
     {
         Nodes = (nodes ?? Array.Empty<TypeGraphNode>()).ToArray();
+        Externals = (externals ?? []).Distinct().OrderBy(e => e, StringComparer.Ordinal).ToArray();
     }
 
     /// <summary>
@@ -32,7 +36,7 @@ public sealed class TypeGraph : IEquatable<TypeGraph>
     {
         if (other is null) return false;
         if (Nodes.Count != other.Nodes.Count) return false;
-        return Nodes.SequenceEqual(other.Nodes);
+        return Nodes.SequenceEqual(other.Nodes) && Externals.SequenceEqual(other.Externals);
     }
 
     public override bool Equals(object? obj) => Equals(obj as TypeGraph);

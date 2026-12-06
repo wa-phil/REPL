@@ -89,6 +89,22 @@ public sealed class CliTests : IDisposable
     public void Inspect_NoInput_ExitsTwo() => Assert.Equal(2, Run("inspect").Code);
 
     [Fact]
+    public void UnknownMode_ExitsTwo() => Assert.Equal(2, Run("frobnicate").Code);
+
+    [Fact]
+    public void UnreadableAssembly_ReportsAReadableErrorNotAStackTrace()
+    {
+        var bad = Path.Combine(_dir, "bad.dll");
+        File.WriteAllText(bad, "not an assembly");
+
+        var (code, _, err) = Run("validate", "--assembly", bad);
+
+        Assert.Equal(3, code);
+        Assert.StartsWith("REPL : error REPL0999:", err.TrimStart());
+        Assert.DoesNotContain("   at ", err);
+    }
+
+    [Fact]
     public void Grammar_MissingArgs_ExitsTwo() => Assert.Equal(2, Run("grammar").Code);
 
     [Fact]

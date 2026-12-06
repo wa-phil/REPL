@@ -24,6 +24,13 @@ public sealed class GrammarParameter
     [JsonPropertyName("returns")]
     public bool Returns { get; set; }
 
+    /// <summary>
+    /// Zero-based position among all of the verb's parameters (inputs and outs). Only needed when an out
+    /// parameter precedes an input; otherwise parameters are inputs, then outs.
+    /// </summary>
+    [JsonPropertyName("position")]
+    public int? Position { get; set; }
+
     /// <summary>Whether this parameter is a verb's out parameter (outgoing edge).</summary>
     [JsonPropertyName("out")]
     public bool Out { get; set; }

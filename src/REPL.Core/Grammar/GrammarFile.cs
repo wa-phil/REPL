@@ -25,8 +25,20 @@ public sealed class GrammaticalFile
     public GrammarEnum[] Enums { get; set; } = [];
 
     /// <summary>Node-level annotations keyed by type name (nouns are bare strings, so they live here).</summary>
+    [JsonPropertyName("externals")]
+    public string[] Externals { get; set; } = [];
+
     [JsonPropertyName("annotations")]
     public Dictionary<string, string[]> Annotations { get; set; } = new();
+
+    /// <summary>A copy whose type strings have insignificant whitespace removed.</summary>
+    public GrammaticalFile Normalized()
+    {
+        var copy = Deserialize(Serialize());
+        copy.Records.SelectMany(r => r.Fields).ToList().ForEach(f => f.Type = TypeNames.Normalize(f.Type));
+        copy.Verbs.SelectMany(v => v.Inputs.Concat(v.Outputs)).ToList().ForEach(p => p.Type = TypeNames.Normalize(p.Type));
+        return copy;
+    }
 
     /// <summary>Parses a grammar JSON document.</summary>
     public static GrammaticalFile Deserialize(string json) =>

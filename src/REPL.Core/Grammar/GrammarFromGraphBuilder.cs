@@ -19,6 +19,7 @@ public static class GrammarFromGraphBuilder
         }).ToArray(),
         Enums = Of(graph, TypeGraphKind.Enum).Select(n => new GrammarEnum { Name = n.Name, Values = n.Values.ToArray() }).ToArray(),
         Verbs = graph.Nodes.SelectMany(n => n.Verbs.Select(v => ToVerb(n.Name, v))).ToArray(),
+        Externals = graph.Externals.ToArray(),
         Annotations = graph.Nodes.Where(n => n.Annotations.Count > 0)
             .ToDictionary(n => n.Name, n => n.Annotations.ToArray()),
     };
@@ -26,16 +27,20 @@ public static class GrammarFromGraphBuilder
     private static IEnumerable<TypeGraphNode> Of(TypeGraph graph, TypeGraphKind kind) =>
         graph.Nodes.Where(n => n.Kind == kind).OrderBy(n => n.Name, StringComparer.Ordinal);
 
+    // Positions are only written when an out parameter precedes an input (the default order would lose it).
+    private static int? PositionIf(TypeGraphVerb v, int index) =>
+        v.Params.SkipWhile(p => p.Role == TypeGraphRole.Input).Any(p => p.Role == TypeGraphRole.Input) ? index : null;
+
     private static GrammarVerb ToVerb(string on, TypeGraphVerb v) => new()
     {
         Name = v.Name,
         On = on,
         Aliases = v.Aliases.ToArray(),
         Annotations = v.Annotations.ToArray(),
-        Inputs = v.Params.Where(p => p.Role == TypeGraphRole.Input)
-            .Select(p => new GrammarParameter { Name = p.Name, Type = p.Type }).ToArray(),
+        Inputs = v.Params.Select((p, i) => (p, i)).Where(x => x.p.Role == TypeGraphRole.Input)
+            .Select(x => new GrammarParameter { Name = x.p.Name, Type = x.p.Type, Position = PositionIf(v, x.i) }).ToArray(),
         Outputs = (v.ReturnType is null ? [] : new[] { new GrammarParameter { Name = ReturnName, Type = v.ReturnType, Returns = true } })
-            .Concat(v.Params.Where(p => p.Role == TypeGraphRole.Out)
-                .Select(p => new GrammarParameter { Name = p.Name, Type = p.Type, Out = true })).ToArray(),
+            .Concat(v.Params.Select((p, i) => (p, i)).Where(x => x.p.Role == TypeGraphRole.Out)
+                .Select(x => new GrammarParameter { Name = x.p.Name, Type = x.p.Type, Out = true, Position = PositionIf(v, x.i) })).ToArray(),
     };
 }
