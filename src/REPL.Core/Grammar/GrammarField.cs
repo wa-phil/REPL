@@ -19,4 +19,8 @@ public sealed class GrammarField
     /// <summary>An optional regex constraint on this field's value.</summary>
     [JsonPropertyName("regex")]
     public string? Regex { get; set; }
+
+    /// <summary>Semantic validation method as "Type.Method".</summary>
+    [JsonPropertyName("validator")]
+    public string? Validator { get; set; }
 }

@@ -35,9 +35,9 @@ class Program
 
     static TypeGraph? ReflectGraph()
     {
-        if (string.IsNullOrEmpty(assembly) || string.IsNullOrEmpty(ns))
+        if (string.IsNullOrEmpty(assembly))
         {
-            Console.Error.WriteLine("--assembly <dll> and --namespace <ns> are required together.");
+            Console.Error.WriteLine("--assembly <dll> is required.");
             return null;
         }
         if (!File.Exists(assembly))
@@ -134,7 +134,7 @@ class Program
             { "graph|G=", "Path to a type graph JSON artifact.", v => graph = v },
             { "assembly|a=", "Path to the compiled assembly.", v => assembly = v },
             { "out|o=", "Output path (file or directory).", v => outPath = v },
-            { "namespace|n=", "Namespace whose public types are the nodes (with --assembly).", v => ns = v },
+            { "namespace|n=", "Only include [Node] types in this namespace (with --assembly).", v => ns = v },
         };
 
         var leftover = set.Parse(args);

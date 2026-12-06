@@ -1,33 +1,38 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 
 namespace REPL.Core;
 
 /// <summary>
-/// Builds a <see cref="TypeGraph"/> by reflecting over a compiled consumer assembly, producing the
-/// same canonical graph the grammar builder produces for the same subject.
+/// Builds a <see cref="TypeGraph"/> by reflecting over a compiled consumer assembly. Discovery is
+/// attribute-driven: <c>[Node]</c> types are nodes, <c>[Verb]</c>/<c>[Command]</c> methods are verbs, and
+/// the flow/state/constraint attributes become annotations. Attributes are matched by full name via
+/// <see cref="CustomAttributeData"/>, so the builder works in any load context.
 /// </summary>
 public static class ReflectionGraphBuilder
 {
-    // System.Object overrides: always present, never verbs.
-    private static readonly HashSet<string> NonVerbNames =
-        new(StringComparer.Ordinal) { "ToString", "GetHashCode", "Equals", "Finalize", "MemberwiseClone" };
+    private const string AttributeNamespace = "REPL.Attributes.";
 
-    /// <summary>Reflects over the assembly's public top-level types in <paramref name="includeNamespace"/>.</summary>
-    public static TypeGraph Build(Assembly assembly, string includeNamespace)
-    {
-        var types = SafeGetTypes(assembly).Where(IsNodeCandidate(includeNamespace)).ToArray();
-        return types.Aggregate(new TypeGraphBuilder(), AddType).Build();
-    }
+    /// <param name="includeNamespace">When set, only <c>[Node]</c> types in exactly this namespace are included.</param>
+    public static TypeGraph Build(Assembly assembly, string? includeNamespace = null) =>
+        SafeGetTypes(assembly)
+            .Where(t => IsNode(t, includeNamespace))
+            .Aggregate(new TypeGraphBuilder(), AddType)
+            .Build();
 
     private static TypeGraphBuilder AddType(TypeGraphBuilder builder, Type type)
     {
-        var node = builder.AddNode(type.Name, KindOf(type));
+        var withNode = Annotations(type.GetCustomAttributesData())
+            .Aggregate(builder.AddNode(type.Name, KindOf(type)), (b, a) => b.AddAnnotation(type.Name, a));
         var withMembers = type.IsEnum
-            ? EnumValues(type).Aggregate(node, (b, v) => b.AddValue(type.Name, v))
-            : Fields(type).Aggregate(node, (b, f) => b.AddField(type.Name, f));
+            ? EnumValues(type).Aggregate(withNode, (b, v) => b.AddValue(type.Name, v))
+            : Fields(type).Aggregate(withNode, (b, f) => b.AddField(type.Name, f));
         return Verbs(type).Aggregate(withMembers, (b, m) => b.AddVerb(type.Name, ToVerb(m)));
     }
+
+    private static bool IsNode(Type type, string? ns) =>
+        type.IsPublic && type.DeclaringType is null &&
+        (ns is null || type.Namespace == ns) &&
+        Named(type.GetCustomAttributesData(), "Node").Any();
 
     // Records are recognised by the compiler-synthesized clone method.
     private static TypeGraphKind KindOf(Type type) =>
@@ -42,38 +47,58 @@ public static class ReflectionGraphBuilder
     private static IEnumerable<TypeGraphField> Fields(Type type) =>
         KindOf(type) != TypeGraphKind.Record
             ? []
-            : type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Select(p => new TypeGraphField(p.Name, TypeNames.NameOf(p.PropertyType)));
+            : type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(ToField);
+
+    private static TypeGraphField ToField(PropertyInfo property)
+    {
+        var attrs = property.GetCustomAttributesData();
+        return new TypeGraphField(
+            property.Name,
+            TypeNames.NameOf(property.PropertyType),
+            Named(attrs, "RegexConstraint").Select(a => (string?)a.ConstructorArguments[0].Value).FirstOrDefault(),
+            Named(attrs, "SemanticValidation")
+                .Select(a => $"{TypeNames.NameOf((Type)a.ConstructorArguments[0].Value!)}.{a.ConstructorArguments[1].Value}")
+                .FirstOrDefault());
+    }
 
     private static IEnumerable<MethodInfo> Verbs(Type type) =>
-        type.IsEnum
-            ? []
-            : type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Where(m => !IsNonVerb(m));
+        type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName && IsVerb(m));
 
-    // Excludes object overrides, property accessors, and compiler-synthesized members (record Clone/Deconstruct).
-    private static bool IsNonVerb(MethodInfo method) =>
-        NonVerbNames.Contains(method.Name) ||
-        method.IsSpecialName ||
-        method.CustomAttributes.Any(a => a.AttributeType == typeof(CompilerGeneratedAttribute));
+    private static bool IsVerb(MethodInfo method) =>
+        method.GetCustomAttributesData() is var attrs && (Named(attrs, "Verb").Any() || Named(attrs, "Command").Any());
 
-    private static TypeGraphVerb ToVerb(MethodInfo method) =>
-        new(method.Name,
+    private static TypeGraphVerb ToVerb(MethodInfo method)
+    {
+        var attrs = method.GetCustomAttributesData();
+        return new TypeGraphVerb(
+            method.Name,
             method.GetParameters().Select(p => new TypeGraphParam(
                 p.Name ?? "",
                 TypeNames.NameOf(p.ParameterType),
                 p.IsOut ? TypeGraphRole.Out : TypeGraphRole.Input)),
-            method.ReturnType == typeof(void) ? null : TypeNames.NameOf(method.ReturnType));
+            method.ReturnType.FullName == "System.Void" ? null : TypeNames.NameOf(method.ReturnType),
+            Named(attrs, "Verb").SelectMany(StringArgs),
+            Annotations(attrs).Concat(method.IsStatic ? ["static"] : []));
+    }
 
-    private static Func<Type, bool> IsNodeCandidate(string includeNamespace) => type =>
-        type.DeclaringType is null &&
-        type.IsPublic &&
-        type.Namespace == includeNamespace &&
-        !IsBuiltIn(type);
+    private static IEnumerable<CustomAttributeData> Named(IEnumerable<CustomAttributeData> attrs, string name) =>
+        attrs.Where(a => a.AttributeType.FullName == $"{AttributeNamespace}{name}Attribute");
 
-    // Primitives, string, decimal and object carry edges but are not nodes.
-    private static bool IsBuiltIn(Type type) =>
-        type.IsPrimitive || type == typeof(string) || type == typeof(decimal) || type == typeof(object);
+    // String constructor arguments, flattening a trailing params array.
+    private static IEnumerable<string> StringArgs(CustomAttributeData data) =>
+        data.ConstructorArguments.SelectMany(a =>
+            a.Value is IEnumerable<CustomAttributeTypedArgument> list ? list.Select(x => (string)x.Value!) : [(string)a.Value!]);
+
+    private static IEnumerable<string> Annotations(IEnumerable<CustomAttributeData> attrs)
+    {
+        var all = attrs.ToArray();
+        return Named(all, "Command").Select(_ => "command")
+            .Concat(Named(all, "FlowStart").SelectMany(StringArgs).Select(f => $"flow-start:{f}"))
+            .Concat(Named(all, "FlowTail").SelectMany(StringArgs).Select(f => $"flow-tail:{f}"))
+            .Concat(Named(all, "StateSingleton").Select(_ => "state:singleton"))
+            .Concat(Named(all, "StateFlowContext").SelectMany(StringArgs).Select(f => $"state:flow:{f}"));
+    }
 
     private static IReadOnlyList<Type> SafeGetTypes(Assembly assembly)
     {

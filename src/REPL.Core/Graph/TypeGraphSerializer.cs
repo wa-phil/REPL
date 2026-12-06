@@ -45,6 +45,7 @@ public static class TypeGraphSerializer
     {
         var obj = new JsonObject { ["name"] = f.Name, ["type"] = f.Type };
         if (f.Regex is not null) obj["regex"] = f.Regex;
+        if (f.Validator is not null) obj["validator"] = f.Validator;
         return obj;
     }
 
@@ -107,7 +108,8 @@ public static class TypeGraphSerializer
             StringItems(element, "annotations"),
             Items(element, "fields").Select(f => new TypeGraphField(
                 Required(f, "name", "Field"), Required(f, "type", "Field"),
-                f.TryGetProperty("regex", out var rx) ? rx.GetString() : null)),
+                f.TryGetProperty("regex", out var rx) ? rx.GetString() : null,
+                f.TryGetProperty("validator", out var val) ? val.GetString() : null)),
             StringItems(element, "values"),
             Items(element, "verbs").Select(DeserializeVerb));
     }

@@ -15,7 +15,7 @@ public static class GrammarFromGraphBuilder
         Records = Of(graph, TypeGraphKind.Record).Select(n => new GrammarRecord
         {
             Name = n.Name,
-            Fields = n.Fields.Select(f => new GrammarField { Name = f.Name, Type = f.Type, Regex = f.Regex }).ToArray(),
+            Fields = n.Fields.Select(f => new GrammarField { Name = f.Name, Type = f.Type, Regex = f.Regex, Validator = f.Validator }).ToArray(),
         }).ToArray(),
         Enums = Of(graph, TypeGraphKind.Enum).Select(n => new GrammarEnum { Name = n.Name, Values = n.Values.ToArray() }).ToArray(),
         Verbs = graph.Nodes.SelectMany(n => n.Verbs.Select(v => ToVerb(n.Name, v))).ToArray(),

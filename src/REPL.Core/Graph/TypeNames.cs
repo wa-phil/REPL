@@ -8,13 +8,13 @@ namespace REPL.Core;
 /// </summary>
 public static class TypeNames
 {
-    private static readonly Dictionary<Type, string> Keywords = new()
+    private static readonly Dictionary<string, string> Keywords = new()
     {
-        [typeof(bool)] = "bool", [typeof(byte)] = "byte", [typeof(sbyte)] = "sbyte",
-        [typeof(char)] = "char", [typeof(short)] = "short", [typeof(ushort)] = "ushort",
-        [typeof(int)] = "int", [typeof(uint)] = "uint", [typeof(long)] = "long",
-        [typeof(ulong)] = "ulong", [typeof(float)] = "float", [typeof(double)] = "double",
-        [typeof(decimal)] = "decimal", [typeof(string)] = "string", [typeof(object)] = "object",
+        ["System.Boolean"] = "bool", ["System.Byte"] = "byte", ["System.SByte"] = "sbyte",
+        ["System.Char"] = "char", ["System.Int16"] = "short", ["System.UInt16"] = "ushort",
+        ["System.Int32"] = "int", ["System.UInt32"] = "uint", ["System.Int64"] = "long",
+        ["System.UInt64"] = "ulong", ["System.Single"] = "float", ["System.Double"] = "double",
+        ["System.Decimal"] = "decimal", ["System.String"] = "string", ["System.Object"] = "object",
     };
 
     /// <summary>Built-in keyword types: an edge target, never a node.</summary>
@@ -30,11 +30,15 @@ public static class TypeNames
 
     private static readonly Regex Identifier = new(@"[A-Za-z_][A-Za-z0-9_]*", RegexOptions.Compiled);
 
+    /// <summary>Whether the type is a built-in keyword type (matched by name, so it works across load contexts).</summary>
+    public static bool IsBuiltIn(Type type) => type.FullName is { } n && Keywords.ContainsKey(n);
+
     public static string NameOf(Type type) =>
         type.IsByRef ? NameOf(type.GetElementType()!)
         : type.IsArray ? NameOf(type.GetElementType()!) + "[]"
-        : Nullable.GetUnderlyingType(type) is { } inner ? NameOf(inner) + "?"
-        : Keywords.TryGetValue(type, out var keyword) ? keyword
+        : type.IsGenericType && type.GetGenericTypeDefinition().FullName == "System.Nullable`1"
+            ? NameOf(type.GetGenericArguments()[0]) + "?"
+        : type.FullName is { } full && Keywords.TryGetValue(full, out var keyword) ? keyword
         : type.IsGenericType
             ? $"{type.Name.Split('`')[0]}<{string.Join(",", type.GetGenericArguments().Select(NameOf))}>"
         : type.Name;

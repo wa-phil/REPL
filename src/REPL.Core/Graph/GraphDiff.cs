@@ -45,6 +45,7 @@ public static class GraphDiff
     private static string? FieldChange(TypeGraphField s, TypeGraphField i) =>
         s == i ? null
         : s.Type != i.Type ? $"type: spec {s.Type}, implementation {i.Type}"
+        : s.Validator != i.Validator ? $"validator: spec {s.Validator ?? "(none)"}, implementation {i.Validator ?? "(none)"}"
         : $"regex: spec {s.Regex ?? "(none)"}, implementation {i.Regex ?? "(none)"}";
 
     private static IEnumerable<DiffEntry> Sets(string path, string what, IEnumerable<string> spec, IEnumerable<string> impl)
