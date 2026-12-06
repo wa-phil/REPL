@@ -1,21 +1,25 @@
 {
   "program": "CommandsMD",
   "version": "0.1.0.0",
-  "summary": "Render a commands.json command-line description as a man page in markdown.",
-  "description": "Reads the JSON that `REPL commands` generates by reflection over a program's Mono.Options usage, and writes a man-page-style markdown document: name, synopsis, description, one section per mode with its options, a table of every switch, exit status and examples. The output is deterministic, so it can be checked in and diffed.",
-  "defaultMode": "render",
+  "summary": "Describe a program's command line by reflection and render it as a man page in markdown.",
+  "description": "Describes a program's command line and renders it as a man page in markdown. Given an assembly, it reflects over how the program uses Mono.Options (the same inference `REPL commands` uses) and can write the commands.json, the markdown, or both; given a commands.json it only renders. The output is deterministic, so it can be checked in and diffed.",
+  "defaultMode": "generate",
   "modes": [
     {
-      "name": "render",
-      "summary": "Read a commands.json and write the markdown man page.",
-      "synopsis": "CommandsMD [render] --input FILE [--output FILE]",
+      "name": "generate",
+      "summary": "Produce commands.json and/or the markdown man page from a program's assembly or from an existing commands.json.",
+      "synopsis": "CommandsMD [generate] (--assembly DLL | --input FILE) [--json FILE] [--markdown FILE]",
       "isDefault": true,
       "examples": [
-        "CommandsMD --input docs/commands.json --output docs/commands.md"
+        "CommandsMD --assembly src/bin/Release/net10.0/REPL.dll --markdown commands.md",
+        "CommandsMD --assembly App.dll --json commands.json --markdown commands.md",
+        "CommandsMD --input commands.json"
       ],
       "options": [
         "--input",
-        "--output"
+        "--assembly",
+        "--json",
+        "--markdown"
       ]
     },
     {
@@ -63,23 +67,51 @@
       "takesValue": "required",
       "valueName": "file",
       "encoding": "path(file,*.json)",
-      "description": "The commands.json to read, as written by `REPL commands`.",
+      "description": "An existing commands.json to read, as written by `REPL commands` or by this tool. Give this or --assembly.",
       "modes": [
-        "render"
+        "generate"
       ],
       "repeatableIn": []
     },
     {
       "switches": [
-        "--output",
-        "-o"
+        "--assembly",
+        "-a"
+      ],
+      "takesValue": "required",
+      "valueName": "assembly",
+      "encoding": "path(assembly)",
+      "description": "A program to describe by reflection over its Mono.Options usage: it links the shared describer and has static BuildOptionSet() and Meta() methods. Give this or --input.",
+      "modes": [
+        "generate"
+      ],
+      "repeatableIn": []
+    },
+    {
+      "switches": [
+        "--json",
+        "-j"
       ],
       "takesValue": "required",
       "valueName": "file",
       "encoding": "path(file)",
-      "description": "Where to write the markdown; standard output when omitted.",
+      "description": "Write the commands.json here.",
       "modes": [
-        "render"
+        "generate"
+      ],
+      "repeatableIn": []
+    },
+    {
+      "switches": [
+        "--markdown",
+        "-m"
+      ],
+      "takesValue": "required",
+      "valueName": "file",
+      "encoding": "path(file)",
+      "description": "Write the man page here. With neither --json nor --markdown, the man page goes to standard output.",
+      "modes": [
+        "generate"
       ],
       "repeatableIn": []
     }
@@ -91,15 +123,15 @@
     },
     {
       "code": 1,
-      "meaning": "The input is not a valid commands.json."
+      "meaning": "The input is not a valid commands.json, or the assembly cannot be described."
     },
     {
       "code": 2,
-      "meaning": "Usage error: an unknown option, a missing --input, or an unreadable file."
+      "meaning": "Usage error: an unknown option, neither or both of --assembly and --input, or an unreadable file."
     }
   ],
   "examples": [
-    "CommandsMD --input docs/commands.json --output docs/commands.md",
+    "CommandsMD --assembly src/bin/Release/net10.0/REPL.dll --markdown commands.md",
     "CommandsMD describe > tools/CommandsMD/spec/commands.json"
   ]
 }
