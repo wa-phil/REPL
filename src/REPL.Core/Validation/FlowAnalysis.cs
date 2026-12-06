@@ -14,9 +14,8 @@ public sealed record Flow(string Name, IReadOnlyList<string> Heads, IReadOnlyLis
     IReadOnlyList<FlowPath> Paths, IReadOnlyList<(string Head, string Tail)> Unreachable);
 
 /// <summary>
-/// Computes flows over a graph. A head is a node (any of its verbs may start) or a verb; a tail is a node or a
-/// verb invoked last. The walk follows verb returns/outs from node to node; breadth-first with sorted
-/// neighbours, so the minimal path is deterministic.
+/// Computes flows: a head is a node or verb, a tail a node or verb invoked last. Walks verb returns/outs
+/// breadth-first over sorted neighbours, so the minimal path is deterministic.
 /// </summary>
 public static class FlowAnalysis
 {
@@ -78,7 +77,6 @@ public static class FlowAnalysis
         return hit is null ? null : ToPath(head, tail, hit);
     }
 
-    // Breadth-first by level; the frontier keeps insertion order so the first minimal path found is deterministic.
     private static Hit? Search(TypeGraph graph, IReadOnlyList<Hit> frontier, HashSet<string> seen, string goal) =>
         frontier.Count == 0 ? null
         : frontier.FirstOrDefault(h => h.Node == goal) ?? Search(graph, Expand(graph, frontier, seen), seen, goal);

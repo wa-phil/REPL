@@ -3,10 +3,9 @@ using System.Reflection;
 namespace REPL.Core;
 
 /// <summary>
-/// Builds a <see cref="TypeGraph"/> by reflecting over a compiled consumer assembly. Discovery is
-/// attribute-driven: <c>[Node]</c> types are nodes, <c>[Verb]</c>/<c>[Command]</c> methods are verbs, and
-/// the flow/state/constraint attributes become annotations. Attributes are matched by full name via
-/// <see cref="CustomAttributeData"/>, so the builder works in any load context.
+/// Reflects a consumer assembly into a <see cref="TypeGraph"/>: [Node] types are nodes, [Verb]/[Command]
+/// methods are verbs, flow/state/constraint attributes become annotations. Attributes match by full name,
+/// so any load context works.
 /// </summary>
 public static class ReflectionGraphBuilder
 {
@@ -34,7 +33,6 @@ public static class ReflectionGraphBuilder
         (ns is null || type.Namespace == ns) &&
         Named(type.GetCustomAttributesData(), "Node").Any();
 
-    // Records are recognised by the compiler-synthesized clone method.
     private static TypeGraphKind KindOf(Type type) =>
         type.IsEnum ? TypeGraphKind.Enum
         : type.GetMethod("<Clone>$", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance) is not null
@@ -62,7 +60,7 @@ public static class ReflectionGraphBuilder
             IsMutable(property));
     }
 
-    // A public setter that is not init-only (no IsExternalInit modifier) lets an instance change after construction.
+    // Mutable = public setter without the IsExternalInit modifier.
     private static bool IsMutable(PropertyInfo property) =>
         property.SetMethod is { IsPublic: true } setter &&
         !setter.ReturnParameter.GetRequiredCustomModifiers().Any(m => m.FullName == "System.Runtime.CompilerServices.IsExternalInit");
@@ -91,7 +89,6 @@ public static class ReflectionGraphBuilder
     private static IEnumerable<CustomAttributeData> Named(IEnumerable<CustomAttributeData> attrs, string name) =>
         attrs.Where(a => a.AttributeType.FullName == $"{AttributeNamespace}{name}Attribute");
 
-    // String constructor arguments, flattening a trailing params array.
     private static IEnumerable<string> StringArgs(CustomAttributeData data) =>
         data.ConstructorArguments.SelectMany(a =>
             a.Value is IEnumerable<CustomAttributeTypedArgument> list ? list.Select(x => (string)x.Value!) : [(string)a.Value!]);
