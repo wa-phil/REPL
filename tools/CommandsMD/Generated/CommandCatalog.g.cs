@@ -33,6 +33,11 @@ public sealed partial record CommandCatalog
 
     [Verb()]
     [Command]
-    [FlowTail("render")]
+    [FlowTail("generate")]
     public partial string RenderMarkdown();
+
+    [Verb()]
+    [Command]
+    [FlowTail("generate")]
+    public partial string ToJson();
 }

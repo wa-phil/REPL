@@ -16,6 +16,11 @@ public partial class Catalog
 {
     [Verb()]
     [Command]
-    [FlowStart("render")]
+    [FlowStart("generate")]
     public static partial CommandCatalog Load([Encoding("path(file,*.json)")] string path);
+
+    [Verb()]
+    [Command]
+    [FlowStart("generate")]
+    public static partial CommandCatalog Reflect([Encoding("path(assembly)")] string assembly);
 }
