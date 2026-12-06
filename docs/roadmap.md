@@ -146,3 +146,45 @@ These are the checks I'd run once you approve it:
 - `dotnet build REPL.slnx && dotnet test REPL.slnx` before any change.
 - After each step, run its gate from the table above.
 - At Step 3, run `dotnet build` on the sample consumer and confirm the intentionally broken version fails.
+
+# Phase 2: runtime, dispatchers, flow CRUD, nullability
+
+Scope (requested): the interactive terminal UI, generated dispatchers, flow CRUD in `inspect`, then nullable-reference
+annotations. Same discipline as phase 1: one commit per step, each with a verification gate, conventions enforced by
+`test/ConventionTests.cs` (no loops: the event loop is a LINQ-based `Loop.Until` helper).
+
+## Design decisions
+
+- **Testability first.** Everything interactive is a pure state machine (`MenuModel`, `LineEditor`, `History`, `Completer`,
+  `FormModel`) driven by key events, with a thin `ITerminal` (`ConsoleTerminal` for real use, a scripted terminal in tests).
+  Rendering is a pure function from model to lines, so ANSI output is unit-tested without a TTY.
+- **Raw mode** is `Console.ReadKey(intercept: true)` (the runtime owns termios); when stdin or stdout is redirected the
+  session falls back to plain line input. A real pseudo-TTY smoke test (python `pty`) covers the raw path on Unix.
+- **`interactive` executes code**, so it loads the assembly with `Assembly.LoadFrom` (unlike `validate`, which only inspects).
+- **Dispatch.** `IReplDispatcher` lives in `REPL.Attributes` so generated code can implement it without referencing the tool.
+  `generate` emits `ReplDispatcher` (a compiled switch over `Type.Signature`, no reflection); `ReflectionDispatcher` serves
+  hand-written assemblies. The session prefers a dispatcher found in the assembly, else reflection. Generated stubs now throw
+  `NotImplementedException("Type.Signature")` so routing is testable.
+- **State.** `[StateSingleton]` types are created once; flow-context records are replaced by the newest returned/out value of that
+  type (immutable records, so replacement is the mutation); other nouns get one lazily created instance.
+- **Forms** are built from runtime types plus graph field metadata: bool is True|False, numerics parse, strings honour the
+  regex, enums use a menu (flags enums multi-select, via a new `flags` enum annotation), records recurse, lists collect until blank,
+  and the semantic validator is invoked by name.
+- **Flow CRUD** edits the grammar file (the spec): `inspect flows`, `flow show|add|update|remove`. Endpoints are `Type` or
+  `Type.Verb`; add/update validate that endpoints exist and report whether a path exists. With `--assembly`, `show` also reports
+  implementation status (the REPL0100 view).
+- **Nullability.** Nullable reference annotations become part of the canonical type string (`string?`, `List<string?>?`), read
+  with `NullabilityInfoContext` (verified against `MetadataLoadContext` first). The grammar's "reject `T?`" rule is dropped;
+  oblivious and non-null are both written without `?`.
+
+## Steps and gates
+
+| Step | Deliverable | Gate |
+|------|-------------|------|
+| 7 | `ITerminal`, `Loop.Until`, `MenuModel`/renderer/driver | filtering, wrap, scroll indicators, `# available (# filtered)`, truncation with `...`, Enter/Esc/space all asserted; scripted-terminal run |
+| 8 | `LineEditor`, `History`, `Completer` | editing keys, up/down history, tab cycling and common-prefix completion over the graph |
+| 9 | Value parser/formatter, `FormModel` + runner | every field kind, regex and semantic validation errors, nested records, lists, flags |
+| 10 | `IReplDispatcher`, `ReflectionDispatcher`, generated `ReplDispatcher`, `StateStore` | generated dispatcher compiles across the corpus and routes by signature incl. overloads/static/out; reflection dispatcher parity; state rules |
+| 11 | `REPL interactive` session + CLI | scripted full sessions; piped-stdin fallback; pty smoke test with arrow/tab keys |
+| 12 | Flow CRUD in `inspect` | add/update/remove/show round-trips on the grammar file; errors for unknown endpoints; assembly status |
+| 13 | Nullable reference annotations | extract-then-diff clean for `string?`, `List<string?>`, `Foo?[]`; oracle corpus with nullable grammars; docs updated |
