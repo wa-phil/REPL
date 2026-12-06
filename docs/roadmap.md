@@ -368,6 +368,9 @@ spec, generated partial types, implementation (separate commits), from the singl
 and equal to the spec written before it. Found on the way: an escape default that would corrupt Windows paths (paths now default to no escape); the IL walk
 counting option handlers as mode code (`commands` falsely accepted every option); a markdown escaper that leaked an unmatched backtick into a table cell.
 
+Renamed `tools/CommandsJsonToMarkdown` to `tools/CommandsMD`, and every tool folder now carries a generated `commands.md` at its root (gate: it must equal the rendering of the
+tool's own `describe`).
+
 Limits: the IL inference needs options registered as lambdas that store to static fields (that is how Program and the tool are written); a mode that
 delegates through a virtual/interface call or reflection is not followed. A list of exactly one empty element cannot be encoded. `path` kinds are not
 checked against the file system (existence is the verb's business). `commands` is another mode outside the Workbench verbs. `[Suggest]` was replaced by

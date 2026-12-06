@@ -49,6 +49,31 @@ public sealed class ToolTests : IDisposable
         Assert.Contains($"{Tool}/{Tool}.csproj", projects.Select(p => p.Replace('\\', '/')));
     }
 
+    // ---- every tool documents itself ----
+
+    private static IEnumerable<string> ToolNames() =>
+        Directory.GetDirectories(ToolsBuild.Root).Where(d => Directory.GetFiles(d, "*.csproj").Length == 1).Select(d => Path.GetFileName(d)!).OrderBy(n => n, StringComparer.Ordinal);
+
+    [Fact]
+    public void EveryTool_HasACommandsMdAtItsRoot_RenderedFromItsOwnDescribe()
+    {
+        var tools = ToolNames().ToArray();
+        Assert.Contains(Tool, tools);
+
+        tools.ToList().ForEach(name =>
+        {
+            var page = Path.Combine(ToolsBuild.Root, name, "commands.md");
+            Assert.True(File.Exists(page), $"tools/{name}/commands.md is missing. Generate it: dotnet tools/{name}/bin/Release/net10.0/{name}.dll describe > tools/{name}/spec/commands.json && dotnet tools/{Tool}/bin/Release/net10.0/{Tool}.dll -i tools/{name}/spec/commands.json -o tools/{name}/commands.md");
+            var described = ProcessRunner.Dotnet([ToolsBuild.Dll(name), "describe"]);
+            Assert.True(described.Code == 0, $"{name} must support a `describe` mode: {described.Err}");
+            var json = Path.Combine(_dir, $"{name}.commands.json");
+            File.WriteAllText(json, described.Out);
+            var rendered = RunTool("--input", json).Out;
+            Assert.True(File.ReadAllText(page).ReplaceLineEndings() == rendered.ReplaceLineEndings(), $"tools/{name}/commands.md is out of date with the tool's own command line; regenerate it from `{name} describe`.");
+            Assert.StartsWith($"# {name}(1)", rendered);
+        });
+    }
+
     // ---- spec first ----
 
     [Fact]
