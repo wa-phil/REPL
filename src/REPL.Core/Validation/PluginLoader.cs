@@ -26,7 +26,7 @@ public static class PluginLoader
         return rules.Length == 0 ? throw new RuleConfigurationException([$"{path}: no public IRule class with a parameterless constructor"]) : rules;
     }
 
-    /// <summary>One line per rule: id, codes, description.</summary>
-    public static IEnumerable<string> Describe(RuleSet rules) =>
-        rules.Rules.Select(r => $"{r.Id,-18} {string.Join(",", r.Codes),-34} {r.Description}");
+    /// <summary>The catalog as an aligned table (id, codes, description) that wraps to <paramref name="width"/> columns.</summary>
+    public static IEnumerable<string> Describe(RuleSet rules, int width = 100) =>
+        TextTable.Format(rules.Rules.Select(r => new[] { r.Id, string.Join(",", r.Codes), r.Description }).ToArray(), width);
 }

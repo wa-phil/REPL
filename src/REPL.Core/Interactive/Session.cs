@@ -140,7 +140,7 @@ public sealed class Session
             "load" => Done(() => LoadCommand(Argument(line))),
             "unload" => Done(() => Unload(words.Skip(1).FirstOrDefault())),
             "assemblies" => Done(ShowAssemblies),
-            "rules" => Done(() => PluginLoader.Describe(RuleSet.Default).ToList().ForEach(_prompter.Print)),
+            "rules" => Done(() => PluginLoader.Describe(RuleSet.Default, _prompter.Width).ToList().ForEach(_prompter.Print)),
             "cd" => Done(() => ChangeDirectory(Argument(line))),
             "pwd" => Done(() => _prompter.Print(WorkingDirectory)),
             _ => Done(() => Command(words)),

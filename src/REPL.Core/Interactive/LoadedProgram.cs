@@ -41,7 +41,7 @@ public sealed class LoadedProgram : IDisposable
         var method = Model.Method(entry.Node.Name, entry.Verb.Signature) ?? throw new InvalidOperationException($"{entry} is not in the loaded assembly");
         Activate(entry);
         var target = method.IsStatic ? null : State.Resolve(method.DeclaringType!);
-        if (!method.IsStatic && target is null) { _prompter.Print($"no {entry.Node.Name} to run this on yet; run a command that produces one"); return; }
+        if (!method.IsStatic && target is null) { _prompter.Print($"no {entry.Node.Name} to run this on yet; {Producers(entry.Node.Name)}"); return; }
         var args = ReadArguments(method, entry.Verb);
         if (args is null) { _prompter.Print("cancelled"); return; }
         var result = Dispatcher.Invoke(entry.Node.Name, entry.Verb.Signature, target, args);
@@ -77,12 +77,20 @@ public sealed class LoadedProgram : IDisposable
         return read.Ok ? read.Values.ToArray() : null;
     }
 
+    // Which commands hand back a value of this type, so the user knows what to run first.
+    private string Producers(string type)
+    {
+        var makers = Model.Graph.Nodes.SelectMany(n => n.Verbs.Where(v => v.ReturnType is not null && TypeNames.Identifiers(v.ReturnType).Contains(type)
+                || v.Params.Any(p => p.Role == TypeGraphRole.Out && TypeNames.Identifiers(p.Type).Contains(type))).Select(v => $"{n.Name} {v.Signature}")).ToArray();
+        return makers.Length == 0 ? "run a command that produces one" : $"run one of: {string.Join(", ", makers)}";
+    }
+
     private bool IsNounArgument(Type type) => Model.Graph.NodeByName(type.Name) is { Kind: TypeGraphKind.Noun };
 
     private FormResult NounArgument(ParameterInfo p)
     {
         var value = State.Resolve(p.ParameterType);
-        if (value is null) _prompter.Print($"no {p.ParameterType.Name} available for '{p.Name}'");
+        if (value is null) _prompter.Print($"no {p.ParameterType.Name} available for '{p.Name}'; {Producers(p.ParameterType.Name)}");
         return new FormResult(value is not null, value);
     }
 

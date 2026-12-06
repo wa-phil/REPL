@@ -13,10 +13,15 @@ public interface IPrompter
     IReadOnlyList<string>? Choose(string title, IReadOnlyList<string> items, bool multi);
 
     void Print(string line);
+
+    /// <summary>Columns available for tables; plain (piped) output assumes a roomy 100.</summary>
+    int Width => 100;
 }
 
 public sealed class TerminalPrompter(ITerminal terminal) : IPrompter
 {
+    public int Width => terminal.Width;
+
     public string? Command(string prompt, IReadOnlyList<string> history, Completer? completer) =>
         LineReader.Read(terminal, prompt, history, completer);
 
