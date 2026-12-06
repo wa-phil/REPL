@@ -1,54 +1,69 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace REPL.Core;
 
 /// <summary>
-/// M3: builds a <see cref="TypeGraph"/> by reflecting over a compiled consumer assembly,
-/// matching the grammar-built graph (M2).
+/// Builds a <see cref="TypeGraph"/> by reflecting over a compiled consumer assembly, producing the
+/// same canonical graph the grammar builder produces for the same subject.
 /// </summary>
 public static class ReflectionGraphBuilder
 {
-    // Non-verbs: System.Object overrides (always present) and language-emitted members.
+    // System.Object overrides: always present, never verbs.
     private static readonly HashSet<string> NonVerbNames =
         new(StringComparer.Ordinal) { "ToString", "GetHashCode", "Equals", "Finalize", "MemberwiseClone" };
 
-    /// <summary>Reflects over the assembly's types in <paramref name="includeNamespace"/> as nodes.</summary>
+    /// <summary>Reflects over the assembly's public top-level types in <paramref name="includeNamespace"/>.</summary>
     public static TypeGraph Build(Assembly assembly, string includeNamespace)
     {
-        var types = SafeGetTypes(assembly)
-            .Where(IsNodeCandidate(includeNamespace))
-            .ToArray();
-        var builder = types
-            .Aggregate(new TypeGraphBuilder(), (acc, type) => acc.AddNode(type.Name));
-        builder = types.Aggregate(builder, (acc, type) => AddVerbs(acc, type));
-        return builder.Build();
+        var types = SafeGetTypes(assembly).Where(IsNodeCandidate(includeNamespace)).ToArray();
+        return types.Aggregate(new TypeGraphBuilder(), AddType).Build();
     }
 
-    private static TypeGraphBuilder AddVerbs(TypeGraphBuilder builder, Type type) =>
-        type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Where(m => !IsNonVerb(m))
-            .Aggregate(builder, (acc, method) => AddVerb(acc, method));
+    private static TypeGraphBuilder AddType(TypeGraphBuilder builder, Type type)
+    {
+        var node = builder.AddNode(type.Name, KindOf(type));
+        var withMembers = type.IsEnum
+            ? EnumValues(type).Aggregate(node, (b, v) => b.AddValue(type.Name, v))
+            : Fields(type).Aggregate(node, (b, f) => b.AddField(type.Name, f));
+        return Verbs(type).Aggregate(withMembers, (b, m) => b.AddVerb(type.Name, ToVerb(m)));
+    }
 
-    // Excludes System.Object overrides and language-emitted members (accessors, record Clone/Deconstruct).
+    // Records are recognised by the compiler-synthesized clone method.
+    private static TypeGraphKind KindOf(Type type) =>
+        type.IsEnum ? TypeGraphKind.Enum
+        : type.GetMethod("<Clone>$", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance) is not null
+            ? TypeGraphKind.Record
+            : TypeGraphKind.Noun;
+
+    private static IEnumerable<string> EnumValues(Type type) =>
+        type.GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => f.Name);
+
+    private static IEnumerable<TypeGraphField> Fields(Type type) =>
+        KindOf(type) != TypeGraphKind.Record
+            ? []
+            : type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Select(p => new TypeGraphField(p.Name, TypeNames.NameOf(p.PropertyType)));
+
+    private static IEnumerable<MethodInfo> Verbs(Type type) =>
+        type.IsEnum
+            ? []
+            : type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Where(m => !IsNonVerb(m));
+
+    // Excludes object overrides, property accessors, and compiler-synthesized members (record Clone/Deconstruct).
     private static bool IsNonVerb(MethodInfo method) =>
         NonVerbNames.Contains(method.Name) ||
-        method.CustomAttributes.Any(a => a.AttributeType == typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute));
+        method.IsSpecialName ||
+        method.CustomAttributes.Any(a => a.AttributeType == typeof(CompilerGeneratedAttribute));
 
-    private static TypeGraphBuilder AddVerb(TypeGraphBuilder builder, MethodInfo method)
-    {
-        var receiver = method.DeclaringType!.Name;
-        var builderWithReturn = method.ReturnType != typeof(void)
-            ? builder.AddReturn(receiver, NameOf(method.ReturnType), method.Name)
-            : builder;
-        return method.GetParameters()
-            .Aggregate(builderWithReturn, (acc, parameter) =>
-                parameter.IsOut
-                    ? acc.AddOut(receiver, NameOf(parameter.ParameterType), method.Name)
-                    : acc.AddInput(receiver, NameOf(parameter.ParameterType), method.Name));
-    }
+    private static TypeGraphVerb ToVerb(MethodInfo method) =>
+        new(method.Name,
+            method.GetParameters().Select(p => new TypeGraphParam(
+                p.Name ?? "",
+                TypeNames.NameOf(p.ParameterType),
+                p.IsOut ? TypeGraphRole.Out : TypeGraphRole.Input)),
+            method.ReturnType == typeof(void) ? null : TypeNames.NameOf(method.ReturnType));
 
     private static Func<Type, bool> IsNodeCandidate(string includeNamespace) => type =>
         type.DeclaringType is null &&
@@ -56,46 +71,13 @@ public static class ReflectionGraphBuilder
         type.Namespace == includeNamespace &&
         !IsBuiltIn(type);
 
-    // C# keyword names ("bool"), not reflection's "Boolean": keeps the graph byte-identical.
-    private static readonly Dictionary<Type, string> Keywords = new()
-    {
-        [typeof(bool)] = "bool",
-        [typeof(byte)] = "byte",
-        [typeof(sbyte)] = "sbyte",
-        [typeof(char)] = "char",
-        [typeof(short)] = "short",
-        [typeof(ushort)] = "ushort",
-        [typeof(int)] = "int",
-        [typeof(uint)] = "uint",
-        [typeof(long)] = "long",
-        [typeof(ulong)] = "ulong",
-        [typeof(float)] = "float",
-        [typeof(double)] = "double",
-        [typeof(decimal)] = "decimal",
-        [typeof(string)] = "string",
-        [typeof(object)] = "object",
-    };
-
-    // Primitives, string, decimal, and object are built-ins: they carry an edge but are not nodes.
+    // Primitives, string, decimal and object carry edges but are not nodes.
     private static bool IsBuiltIn(Type type) =>
-        type.IsPrimitive ||
-        type == typeof(string) ||
-        type == typeof(decimal) ||
-        type == typeof(object);
-
-    // out/ref parameters report as byref types ("Boolean&"); use the element type as the node name.
-    private static string NameOf(Type type)
-    {
-        type = type.IsByRef ? type.GetElementType()! : type;
-        return Keywords.TryGetValue(type, out var keyword) ? keyword : type.Name;
-    }
+        type.IsPrimitive || type == typeof(string) || type == typeof(decimal) || type == typeof(object);
 
     private static IReadOnlyList<Type> SafeGetTypes(Assembly assembly)
     {
-        try { return assembly.GetTypes().ToList(); }
-        catch (ReflectionTypeLoadException ex)
-        {
-            return ex.Types.Where(t => t is not null).Cast<Type>().ToList();
-        }
+        try { return assembly.GetTypes(); }
+        catch (ReflectionTypeLoadException ex) { return ex.Types.OfType<Type>().ToList(); }
     }
 }

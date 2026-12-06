@@ -1,0 +1,67 @@
+namespace REPL.Core;
+
+/// <summary>
+/// Semantic checks on a parsed grammar, run before graph construction: unique declarations,
+/// resolvable type references, well-formed outputs, and no ambiguous verbs.
+/// </summary>
+public static class GrammarValidator
+{
+    public static IReadOnlyList<string> Validate(GrammaticalFile g)
+    {
+        var declared = g.Nouns.Concat(g.Records.Select(r => r.Name)).Concat(g.Enums.Select(e => e.Name)).ToArray();
+        var known = declared.ToHashSet();
+        bool Resolves(string id) =>
+            known.Contains(id) || TypeNames.BuiltIns.Contains(id) || TypeNames.LibraryTypes.Contains(id);
+        IEnumerable<string> BadRefs(string where, string type) =>
+            TypeNames.Identifiers(type).Where(id => !Resolves(id))
+                .Select(id => $"{where}: unknown type '{id}'");
+
+        var duplicates = declared.GroupBy(n => n).Where(x => x.Count() > 1)
+            .Select(x => $"type '{x.Key}' is declared more than once (noun/record/enum names must be unique)");
+        var annotationTargets = g.Annotations.Keys.Where(k => !known.Contains(k))
+            .Select(k => $"annotations: unknown type '{k}'");
+        var fieldErrors = g.Records.SelectMany(r =>
+            r.Fields.SelectMany(f => BadRefs($"{r.Name}.{f.Name}", f.Type))
+                .Concat(Dupes($"record {r.Name}", r.Fields.Select(f => f.Name), "field")));
+        var enumErrors = g.Enums.SelectMany(e => Dupes($"enum {e.Name}", e.Values, "value"));
+        var verbErrors = g.Verbs.SelectMany(v => ValidateVerb(v, known, BadRefs));
+        var overloads = g.Verbs.GroupBy(v => (v.On, Sig(v))).Where(x => x.Count() > 1)
+            .Select(x => $"verb {x.Key.On}.{x.Key.Item2} is declared more than once");
+        var aliasClashes = g.Verbs.GroupBy(v => v.On).SelectMany(on =>
+        {
+            var names = on.Select(v => v.Name).ToHashSet();
+            return on.SelectMany(v => v.Aliases.Where(names.Contains)
+                .Select(a => $"verb {on.Key}.{v.Name}: alias '{a}' collides with a verb name"));
+        });
+
+        return duplicates.Concat(annotationTargets).Concat(fieldErrors).Concat(enumErrors)
+            .Concat(verbErrors).Concat(overloads).Concat(aliasClashes).ToArray();
+    }
+
+    private static IEnumerable<string> Dupes(string where, IEnumerable<string> names, string what) =>
+        names.GroupBy(n => n).Where(x => x.Count() > 1)
+            .Select(x => $"{where}: {what} '{x.Key}' is declared more than once");
+
+    private static string Sig(GrammarVerb v) =>
+        $"{v.Name}({string.Join(",", v.Inputs.Select(i => i.Type).Concat(v.Outputs.Where(o => o.Out).Select(o => "out " + o.Type)))})";
+
+    private static IEnumerable<string> ValidateVerb(
+        GrammarVerb v, HashSet<string> known, Func<string, string, IEnumerable<string>> badRefs)
+    {
+        var where = $"verb {v.On}.{v.Name}";
+        var onErrors = known.Contains(v.On) ? [] : new[] { $"{where}: receiver '{v.On}' is not a declared type" };
+        var nameErrors = string.IsNullOrWhiteSpace(v.Name) ? new[] { $"verb on '{v.On}' has no name" } : [];
+        var shape = v.Outputs.SelectMany(o =>
+            (o.Returns, o.Out) switch
+            {
+                (true, true) => new[] { $"{where}: output '{o.Name}' is both returns and out" },
+                (false, false) => new[] { $"{where}: output '{o.Name}' must set returns or out" },
+                _ => [],
+            });
+        var returns = v.Outputs.Count(o => o.Returns) > 1
+            ? new[] { $"{where}: more than one returned value" } : [];
+        var refs = v.Inputs.Concat(v.Outputs).SelectMany(p => badRefs($"{where} '{p.Name}'", p.Type));
+        var names = Dupes(where, v.Inputs.Concat(v.Outputs.Where(o => o.Out)).Select(p => p.Name), "parameter");
+        return onErrors.Concat(nameErrors).Concat(shape).Concat(returns).Concat(refs).Concat(names);
+    }
+}

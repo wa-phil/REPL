@@ -1,91 +1,81 @@
-using System.Collections.Generic;
-
 namespace REPL.Core;
 
 /// <summary>
-/// Incremental builder for a <see cref="TypeGraph"/>. Both the grammar builder (M2) and the
-/// reflection builder (M3) construct graphs through this so that "add a node, add an edge"
-/// reads identically regardless of source.
-///
-/// Edge semantics: <see cref="AddInput"/> attaches an incoming edge to <paramref name="on"/>;
-/// <see cref="AddReturn"/> / <see cref="AddOut"/> attach outgoing edges. Every edge's target is a
-/// node name (not a <see cref="System.Type"/>), so builders never reference <see cref="System.Type"/>.
+/// Incremental builder for a <see cref="TypeGraph"/>, shared by the grammar and reflection builders.
+/// <see cref="AddVerb"/> derives edges from a verb; <see cref="AddInput"/>/<see cref="AddReturn"/>/
+/// <see cref="AddOut"/> add bare edges. Targets are node names, never <see cref="Type"/>s.
 /// </summary>
 public sealed class TypeGraphBuilder
 {
-    private readonly Dictionary<string, List<TypeGraphEdge>> _in = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, List<TypeGraphEdge>> _out = new(StringComparer.Ordinal);
-
-    /// <summary>Adds a node with no edges (or grows the node if it already exists).</summary>
-    public TypeGraphBuilder AddNode(string name)
+    private sealed class NodeState
     {
-        if (!_in.ContainsKey(name))
-        {
-            _in.Add(name, new List<TypeGraphEdge>());
-            _out.Add(name, new List<TypeGraphEdge>());
-        }
+        public TypeGraphKind Kind = TypeGraphKind.Noun;
+        public readonly List<TypeGraphEdge> In = [];
+        public readonly List<TypeGraphEdge> Out = [];
+        public readonly List<TypeGraphField> Fields = [];
+        public readonly List<string> Values = [];
+        public readonly List<string> Annotations = [];
+        public readonly List<TypeGraphVerb> Verbs = [];
+    }
+
+    private readonly Dictionary<string, NodeState> _nodes = new(StringComparer.Ordinal);
+
+    private NodeState State(string name) =>
+        _nodes.TryGetValue(name, out var s) ? s : _nodes[name] = new NodeState();
+
+    /// <summary>Adds a node (idempotent); a non-default <paramref name="kind"/> overwrites the kind.</summary>
+    public TypeGraphBuilder AddNode(string name, TypeGraphKind? kind = null)
+    {
+        var state = State(name);
+        state.Kind = kind ?? state.Kind;
         return this;
     }
 
-    /// <summary>Adds an incoming edge from <paramref name="target"/> to <paramref name="on"/>.</summary>
-    public TypeGraphBuilder AddInput(string on, string target, string verb)
+    public TypeGraphBuilder AddField(string on, TypeGraphField field) => Apply(on, s => s.Fields.Add(field));
+
+    public TypeGraphBuilder AddValue(string on, string value) => Apply(on, s => s.Values.Add(value));
+
+    public TypeGraphBuilder AddAnnotation(string on, string annotation) =>
+        Apply(on, s => s.Annotations.Add(annotation));
+
+    public TypeGraphBuilder AddInput(string on, string target, string verb) =>
+        Apply(on, s => s.In.Add(new TypeGraphEdge(TypeGraphRole.Input, verb, target)));
+
+    public TypeGraphBuilder AddReturn(string on, string returnTarget, string verb) =>
+        Apply(on, s => s.Out.Add(new TypeGraphEdge(TypeGraphRole.Return, verb, returnTarget)));
+
+    public TypeGraphBuilder AddOut(string on, string outTarget, string verb) =>
+        Apply(on, s => s.Out.Add(new TypeGraphEdge(TypeGraphRole.Out, verb, outTarget)));
+
+    /// <summary>Records the verb on <paramref name="on"/> and adds the edges it implies.</summary>
+    public TypeGraphBuilder AddVerb(string on, TypeGraphVerb verb)
     {
-        AddNode(on);
-        _in[on].Add(new TypeGraphEdge(TypeGraphRole.Input, verb, target));
+        Apply(on, s => s.Verbs.Add(verb));
+        var withParams = verb.Params.Aggregate(this, (b, p) =>
+            p.Role == TypeGraphRole.Out ? b.AddOut(on, p.Type, verb.Name) : b.AddInput(on, p.Type, verb.Name));
+        return verb.ReturnType is null ? withParams : withParams.AddReturn(on, verb.ReturnType, verb.Name);
+    }
+
+    private TypeGraphBuilder Apply(string on, Action<NodeState> action)
+    {
+        action(State(on));
         return this;
     }
 
-    /// <summary>Adds an outgoing edge from <paramref name="on"/> to its return type.</summary>
-    public TypeGraphBuilder AddReturn(string on, string returnTarget, string verb)
-    {
-        AddNode(on);
-        _out[on].Add(new TypeGraphEdge(TypeGraphRole.Return, verb, returnTarget));
-        return this;
-    }
-
-    /// <summary>Adds an outgoing edge from <paramref name="on"/> to its out parameter.</summary>
-    public TypeGraphBuilder AddOut(string on, string outTarget, string verb)
-    {
-        AddNode(on);
-        _out[on].Add(new TypeGraphEdge(TypeGraphRole.Out, verb, outTarget));
-        return this;
-    }
-
-    /// <summary>Produces the immutable <see cref="TypeGraph"/>.</summary>
-    public TypeGraph Build()
-    {
-        // Nodes are sorted by name; edges within each node are sorted by (role, verb, target),
-        // matching <see cref="TypeGraphSerializer"/>'s deterministic wire order. Sorting here —
-        // not leaving emission order — is what lets the grammar-built and reflection-built graphs
-        // compare equal regardless of how each builder enumerated its verbs.
-        var nodes = _in.Keys
-            .OrderBy(k => k, StringComparer.Ordinal)
-            .Select(name => new TypeGraphNode(name, SortIn(_in[name]), SortOut(_out[name])))
-            .ToArray();
-        return new TypeGraph(nodes);
-    }
-
-    private static IReadOnlyList<TypeGraphEdge> SortIn(IReadOnlyList<TypeGraphEdge> edges) =>
-        edges.OrderBy(e => e, EdgeComparer.Ordinal).ToList();
-
-    private static IReadOnlyList<TypeGraphEdge> SortOut(IReadOnlyList<TypeGraphEdge> edges) =>
-        edges.OrderBy(e => e, EdgeComparer.Ordinal).ToList();
-
-    // Same (role, verb, target) order <see cref="TypeGraphSerializer"/> applies on the wire, so the
-    // in-memory graph and the serialized graph agree before the two builders are compared.
-    private sealed class EdgeComparer : IComparer<TypeGraphEdge>
-    {
-        public static readonly EdgeComparer Ordinal = new();
-
-        public int Compare(TypeGraphEdge? x, TypeGraphEdge? y)
-        {
-            if (x is null) return y is null ? 0 : -1;
-            if (y is null) return 1;
-            var roleCmp = x.Role.ToString().CompareTo(y.Role.ToString());
-            if (roleCmp != 0) return roleCmp;
-            var verbCmp = x.Verb.CompareTo(y.Verb);
-            if (verbCmp != 0) return verbCmp;
-            return x.Target.CompareTo(y.Target);
-        }
-    }
+    /// <summary>
+    /// Produces the immutable graph. Nodes, edges, verbs and annotations are sorted so graphs built
+    /// from the grammar and from reflection compare equal regardless of enumeration order; fields
+    /// and enum values keep declared order, which is meaningful.
+    /// </summary>
+    public TypeGraph Build() => new(_nodes
+        .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+        .Select(kv => new TypeGraphNode(
+            kv.Key,
+            kv.Value.In.OrderBy(e => e, EdgeComparer.Ordinal).ToList(),
+            kv.Value.Out.OrderBy(e => e, EdgeComparer.Ordinal).ToList(),
+            kv.Value.Kind,
+            kv.Value.Annotations,
+            kv.Value.Fields,
+            kv.Value.Values,
+            kv.Value.Verbs.OrderBy(v => v.Signature, StringComparer.Ordinal))));
 }

@@ -47,7 +47,13 @@ class Program
         }
 
         var grammarFile = GrammaticalFile.Deserialize(File.ReadAllText(grammar));
-        var graph = GrammarGraphBuilder.Build(grammarFile);
+        TypeGraph graph;
+        try { graph = GrammarGraphBuilder.Build(grammarFile); }
+        catch (GrammarException ex)
+        {
+            ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
+            return 1;
+        }
         var json = TypeGraphSerializer.Serialize(graph);
         WriteGraphArtifact(outPath, json);
 

@@ -21,7 +21,7 @@ public sealed class ReflectionGraphBuilderTests
       "verbs": [
         {
           "name": "Login", "on": "User",
-          "inputs": [ { "name": "creds", "type": "Credentials" } ],
+          "inputs": [ { "name": "credentials", "type": "Credentials" } ],
           "outputs": [ { "name": "session", "type": "Session", "returns": true } ]
         },
         {
@@ -39,8 +39,7 @@ public sealed class ReflectionGraphBuilderTests
         }
       ],
       "records": [
-        { "name": "Credentials", "fields": [] },
-        { "name": "Session", "fields": [] },
+        { "name": "Credentials", "fields": [ { "name": "Token", "type": "Token" } ] },
         { "name": "Token", "fields": [] }
       ],
       "enums": [ { "name": "Role", "values": [ "Admin", "Member" ] } ]
@@ -80,5 +79,34 @@ public sealed class ReflectionGraphBuilderTests
         Assert.Equal(
             TypeGraphSerializer.Serialize(fromGrammar),
             TypeGraphSerializer.Serialize(fromReflection));
+    }
+
+    // Each mutation of the spec must make the graphs differ: the equivalence proof has teeth.
+    [Theory]
+    [InlineData("\"fields\": [ { \"name\": \"Token\", \"type\": \"Token\" } ]", "\"fields\": []")]
+    [InlineData("\"fields\": [ { \"name\": \"Token\", \"type\": \"Token\" } ]", "\"fields\": [ { \"name\": \"Token\", \"type\": \"string\" } ]")]
+    [InlineData("\"Admin\", \"Member\"", "\"Admin\", \"Guest\"")]
+    [InlineData("\"name\": \"Login\", \"on\": \"User\"", "\"name\": \"Login\", \"aliases\": [\"SignIn\"], \"on\": \"User\"")]
+    [InlineData("\"name\": \"credentials\"", "\"name\": \"creds\"")]
+    [InlineData("\"name\": \"ok\"", "\"name\": \"success\"")]
+    public void DiffersWhenSpecIsMutated(string from, string to)
+    {
+        Assert.Contains(from, grammarJson);
+        var fromReflection = ReflectionGraphBuilder.Build(typeof(User).Assembly, SubjectNamespace);
+        var mutated = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(grammarJson.Replace(from, to)));
+
+        Assert.NotEqual(mutated, fromReflection);
+    }
+
+    [Fact]
+    public void ReflectsNodeKinds()
+    {
+        var graph = ReflectionGraphBuilder.Build(typeof(User).Assembly, SubjectNamespace);
+
+        Assert.Equal(TypeGraphKind.Noun, graph.NodeByName("User")!.Kind);
+        Assert.Equal(TypeGraphKind.Record, graph.NodeByName("Credentials")!.Kind);
+        Assert.Equal(TypeGraphKind.Enum, graph.NodeByName("Role")!.Kind);
+        Assert.Equal(new[] { "Admin", "Member" }, graph.NodeByName("Role")!.Values);
+        Assert.Equal("Token", graph.NodeByName("Credentials")!.Fields.Single().Type);
     }
 }

@@ -25,8 +25,7 @@
     }
   ],
   "records": [
-    { "name": "Credentials", "fields": [ { "name": "token", "type": "Token" } ] },
-    { "name": "Session", "fields": [] },
+    { "name": "Credentials", "fields": [ { "name": "Token", "type": "Token" } ] },
     { "name": "Token", "fields": [] }
   ],
   "enums": [ { "name": "Role", "values": [ "Admin", "Member" ] } ]

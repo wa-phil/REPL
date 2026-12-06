@@ -24,6 +24,10 @@ public sealed class GrammaticalFile
     [JsonPropertyName("enums")]
     public GrammarEnum[] Enums { get; set; } = [];
 
+    /// <summary>Node-level annotations keyed by type name (nouns are bare strings, so they live here).</summary>
+    [JsonPropertyName("annotations")]
+    public Dictionary<string, string[]> Annotations { get; set; } = new();
+
     /// <summary>Parses a grammar JSON document.</summary>
     public static GrammaticalFile Deserialize(string json) =>
         JsonSerializer.Deserialize<GrammaticalFile>(json)

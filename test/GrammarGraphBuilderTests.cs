@@ -32,8 +32,7 @@ public sealed class GrammarGraphBuilderTests
         }
       ],
       "records": [
-        { "name": "Credentials", "fields": [ { "name": "token", "type": "Token" } ] },
-        { "name": "Session", "fields": [] },
+        { "name": "Credentials", "fields": [ { "name": "Token", "type": "Token" } ] },
         { "name": "Token", "fields": [] }
       ],
       "enums": [ { "name": "Role", "values": [ "Admin", "Member" ] } ]
@@ -70,14 +69,16 @@ public sealed class GrammarGraphBuilderTests
     public void EqualsHandBuilder()
     {
         var fromGrammar = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(grammarJson));
+        var p = (string n, string t) => new TypeGraphParam(n, t, TypeGraphRole.Input);
         var expected = new TypeGraphBuilder()
-            .AddNode("Credentials").AddNode("Role").AddNode("Session").AddNode("Token").AddNode("User")
-            .AddInput("User", "Credentials", "Login")
-            .AddReturn("User", "Session", "Login")
-            .AddReturn("User", "Credentials", "WhoAmI")
-            .AddInput("Session", "Session", "Save")
-            .AddOut("Session", "bool", "Save")
-            .AddReturn("Session", "Token", "Save")
+            .AddNode("User").AddNode("Session").AddNode("Token", TypeGraphKind.Record).AddNode("Role", TypeGraphKind.Enum)
+            .AddNode("Credentials", TypeGraphKind.Record)
+            .AddField("Credentials", new TypeGraphField("Token", "Token"))
+            .AddValue("Role", "Admin").AddValue("Role", "Member")
+            .AddVerb("User", new TypeGraphVerb("Login", [p("creds", "Credentials")], "Session", ["SignIn"]))
+            .AddVerb("User", new TypeGraphVerb("WhoAmI", [], "Credentials"))
+            .AddVerb("Session", new TypeGraphVerb("Save",
+                [p("data", "Session"), new TypeGraphParam("ok", "bool", TypeGraphRole.Out)], "Token"))
             .Build();
 
         Assert.Equal(fromGrammar, expected);

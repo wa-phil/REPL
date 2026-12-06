@@ -28,6 +28,24 @@ public sealed class TypeGraphSerializerTests
     }
 
     [Fact]
+    public void SerializeDeserialize_FullModel_RoundTripsEqual()
+    {
+        var graph = new TypeGraphBuilder()
+            .AddNode("Role", TypeGraphKind.Enum).AddValue("Role", "Admin").AddValue("Role", "Member")
+            .AddNode("Creds", TypeGraphKind.Record).AddField("Creds", new TypeGraphField("Name", "string", "^[a-z]+$"))
+            .AddAnnotation("Creds", "state:singleton")
+            .AddVerb("User", new TypeGraphVerb("Login",
+                [new TypeGraphParam("c", "Creds", TypeGraphRole.Input), new TypeGraphParam("ok", "bool", TypeGraphRole.Out)],
+                "List<Role>", ["SignIn"], ["command"]))
+            .Build();
+
+        var restored = TypeGraphSerializer.Deserialize(TypeGraphSerializer.Serialize(graph));
+
+        Assert.Equal(graph, restored);
+        Assert.Equal(TypeGraphSerializer.Serialize(graph), TypeGraphSerializer.Serialize(restored));
+    }
+
+    [Fact]
     public void Serialize_Graph_IsDeterministicAcrossSourceOrder()
     {
         // Two builders that add nodes and edges in different orders must serialize identically.

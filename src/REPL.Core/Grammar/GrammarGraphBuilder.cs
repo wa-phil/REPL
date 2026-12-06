@@ -1,42 +1,34 @@
-using System.Linq;
-
 namespace REPL.Core;
 
 /// <summary>
-/// Builds a <see cref="TypeGraph"/> from a parsed <see cref="GrammaticalFile"/>. This is the M2
-/// grammar→graph pipeline: the first end-to-end path through the SDK (design §5.1).
-///
-/// Each node is one user-declared type — a noun, record, or enum. Each verb contributes an incoming
-/// edge per input parameter and an outgoing edge per output parameter, tagged by role: a return
-/// value is a Return edge, an out parameter an Out edge, a bare (non-returns, non-out) output
-/// an Input edge. Built-in target types (e.g. <c>bool</c>) carry an edge but no node, matching how
-/// the reflection builder (M3) treats them and keeping the two graphs identical.
+/// Builds the canonical <see cref="TypeGraph"/> from a validated <see cref="GrammaticalFile"/>
+/// (design §5.1). Nouns, records and enums become nodes of the matching kind; each verb becomes a
+/// <see cref="TypeGraphVerb"/> whose edges the builder derives. Built-in targets get edges, not nodes.
 /// </summary>
-public sealed class GrammarGraphBuilder
+public static class GrammarGraphBuilder
 {
-    /// <summary>Builds the canonical type graph for a parsed grammar document.</summary>
+    /// <exception cref="GrammarException">The grammar fails <see cref="GrammarValidator"/>.</exception>
     public static TypeGraph Build(GrammaticalFile grammar)
     {
-        // Every user-declared type becomes a node: nouns, records, and enums.
-        var builder = grammar.Nouns
-            .Aggregate(new TypeGraphBuilder(), (acc, noun) => acc.AddNode(noun));
-        builder = grammar.Records.Aggregate(builder, (acc, record) => acc.AddNode(record.Name));
-        builder = grammar.Enums.Aggregate(builder, (acc, e) => acc.AddNode(e.Name));
-        builder = grammar.Verbs.Aggregate(builder, (acc, verb) => BuildVerb(acc, verb));
-        return builder.Build();
+        var errors = GrammarValidator.Validate(grammar);
+        if (errors.Count > 0) throw new GrammarException(errors);
+
+        var nouns = grammar.Nouns.Aggregate(new TypeGraphBuilder(), (b, n) => b.AddNode(n, TypeGraphKind.Noun));
+        var records = grammar.Records.Aggregate(nouns, (b, r) =>
+            r.Fields.Aggregate(b.AddNode(r.Name, TypeGraphKind.Record),
+                (acc, f) => acc.AddField(r.Name, new TypeGraphField(f.Name, f.Type, f.Regex))));
+        var enums = grammar.Enums.Aggregate(records, (b, e) =>
+            e.Values.Aggregate(b.AddNode(e.Name, TypeGraphKind.Enum), (acc, v) => acc.AddValue(e.Name, v)));
+        var annotated = grammar.Annotations.Aggregate(enums, (b, kv) =>
+            kv.Value.Aggregate(b, (acc, a) => acc.AddAnnotation(kv.Key, a)));
+        return grammar.Verbs.Aggregate(annotated, (b, v) => b.AddVerb(v.On, ToVerb(v))).Build();
     }
 
-    /// <summary>Applies one verb (its inputs and outputs) to the builder.</summary>
-    private static TypeGraphBuilder BuildVerb(TypeGraphBuilder builder, GrammarVerb verb)
-    {
-        verb.Inputs.Aggregate(builder, (acc, input) =>
-            acc.AddInput(verb.On, input.Type, verb.Name));
-        verb.Outputs.Aggregate(builder, (acc, output) =>
-        {
-            if (output.Returns) return acc.AddReturn(verb.On, output.Type, verb.Name);
-            if (output.Out) return acc.AddOut(verb.On, output.Type, verb.Name);
-            return acc.AddInput(verb.On, output.Type, verb.Name);
-        });
-        return builder;
-    }
+    private static TypeGraphVerb ToVerb(GrammarVerb v) =>
+        new(v.Name,
+            v.Inputs.Select(i => new TypeGraphParam(i.Name, i.Type, TypeGraphRole.Input))
+                .Concat(v.Outputs.Where(o => o.Out).Select(o => new TypeGraphParam(o.Name, o.Type, TypeGraphRole.Out))),
+            v.Outputs.FirstOrDefault(o => o.Returns)?.Type,
+            v.Aliases,
+            v.Annotations);
 }

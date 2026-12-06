@@ -20,6 +20,10 @@ public sealed class GrammarVerb
     [JsonPropertyName("aliases")]
     public string[] Aliases { get; set; } = [];
 
+    /// <summary>Annotations on the verb (command, flow head/tail, ...).</summary>
+    [JsonPropertyName("annotations")]
+    public string[] Annotations { get; set; } = [];
+
     /// <summary>Input parameters flowing into the verb.</summary>
     [JsonPropertyName("inputs")]
     public GrammarParameter[] Inputs { get; set; } = [];
