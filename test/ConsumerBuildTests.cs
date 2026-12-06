@@ -6,6 +6,7 @@ namespace REPL.Tests;
 /// </summary>
 public sealed class ConsumerBuildFixture : IDisposable
 {
+    public string Feed => Path.Combine(Root, "feed");
     public string Root { get; } = Directory.CreateTempSubdirectory("repl-consumer").FullName;
     public static string RepoRoot { get; } = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
 

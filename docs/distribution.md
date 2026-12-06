@@ -1,6 +1,7 @@
 # Distribution: package, template, or fork
 
-*A decision record. Nothing here has been implemented; it needs the owner's choice (see the end).*
+*A decision record. **Decided (owner): option A, a private feed, plus E, the template pack.** Implemented: `scripts/publish-feed.sh`, `templates/` (`dotnet new repl-app`), `AGENTS.md`
+shipped in the package, MIT licence. Where a feed lives is a per-user choice (a folder by default, `~/.repl/feed`); the option B `dotnet tool` entry point is not built yet.*
 
 ## What exists today
 
@@ -50,7 +51,7 @@ The spec-first tool workflow is not reachable from `REPL.SDK` alone: `tools/Comm
 the package's `tools/` folder. A consumer can use the validator today; a consumer who wants the tool workflow needs the describer shipped (as a source package or a library) and a `dotnet tool` entry point.
 Treat that as part of A's cost, and confirm with a spike (build a copy of CommandsMD outside this repo against only a packed feed) before committing to it.
 
-## Questions for the owner
+## Questions for the owner (answered: A + E; the feed location and the `dotnet tool` question remain open)
 
 1. **Which path?** A (package on a private feed) plus the template pack, as recommended; or C (source dependency), or D (fork) only.
 2. **Where would a feed live?** A folder or share, a git host's registry (which host?), or a self-hosted server.

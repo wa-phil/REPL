@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- REPL.SDK adds the attributes to compile against and runs `REPL validate` after every build; a rule violation fails the build. -->
+    <PackageReference Include="REPL.SDK" Version="REPL_SDK_VERSION" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "REPL",
+  "classifications": [ "Console", "REPL" ],
+  "identity": "REPL.Templates.App",
+  "name": "REPL application",
+  "shortName": "repl-app",
+  "sourceName": "ReplApp",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" },
+  "symbols": {
+    "feed": {
+      "type": "parameter",
+      "datatype": "text",
+      "description": "Absolute path (or URL) of the private feed that holds REPL.SDK, e.g. $HOME/.repl/feed (no ~: NuGet does not expand it).",
+      "isRequired": true,
+      "replaces": "REPL_FEED_PLACEHOLDER"
+    },
+    "sdkVersion": {
+      "type": "parameter",
+      "datatype": "text",
+      "description": "The REPL.SDK version to reference.",
+      "defaultValue": "0.1.0",
+      "replaces": "REPL_SDK_VERSION"
+    }
+  }
+}

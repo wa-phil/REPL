@@ -16,6 +16,8 @@
     <Description>REPL SDK: typed grammar, type graph, and build-time rule enforcement.</Description>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
   </PropertyGroup>
 
@@ -23,6 +25,9 @@
     <Compile Remove="REPL.Attributes\**" />
     <ProjectReference Include="REPL.Attributes\REPL.Attributes.csproj" />
     <None Include="build\REPL.SDK.targets" Pack="true" PackagePath="build\" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\AGENTS.md" Pack="true" PackagePath="\" />
+    <None Include="..\LICENSE.txt" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <!-- One package, one tool: the built tool folder ships under tools/, the attribute assembly also under lib/ for consumers to compile against. -->

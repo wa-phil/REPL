@@ -25,6 +25,8 @@ Warnings are errors in `src/`; the vendored `MonoOptions/Mono.Options.cs` opts o
 a test fails when it drifts from the code, and tells you how to regenerate it
 (`dotnet run --project src/REPL.csproj -- grammar --assembly src/bin/Debug/net10.0/REPL.dll --out spec/repl.json`).
 
+Distribution: `REPL.SDK` is consumed from a private folder feed (`scripts/publish-feed.sh`), with the `REPL.Templates` pack (`templates/`, `dotnet new repl-app`); `AGENTS.md` (root and inside the package) is the guide for agents consuming it; the licence is MIT (`LICENSE.txt`). Keep README.md, AGENTS.md and `docs/distribution.md` true when the package, feed or MSBuild properties change.
+
 ## What this is
 
 A C# (.NET 10) REPL (Read, Evaluate, Print, Loop) SDK. It produces a **single** NuGet package that

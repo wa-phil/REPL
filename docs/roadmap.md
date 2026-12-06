@@ -464,3 +464,6 @@ an experiment path. Also: MIT licence, an up-to-date root README, and an agent-r
 | 27 | `templates/` pack: `dotnet new repl-app` scaffolds a project that references the package, with `nuget.config` for the feed, a sample node, `AGENTS.md` | test: install the template from the feed, scaffold, build green, `REPL validate` runs |
 | 28 | Root `README.md` rewritten to match the implementation and say how to consume REPL; root `AGENTS.md` (what the package is, where, how to get and configure it); `docs/distribution.md` records the decision | link and command check against `--help`; docs index updated |
 
+Status (phase 8): steps 25-28 done. `LICENSE.txt` (MIT); package metadata and `AGENTS.md`/`README.md`/`LICENSE.txt` inside `REPL.SDK`; `scripts/publish-feed.sh`; `REPL.Templates` (`dotnet new repl-app --feed <absolute path>`) with a test that installs it
+into a throwaway template hive, scaffolds, and builds against only the feed; root README rewritten against the current implementation. Found on the way: NuGet does not expand `~` in `nuget.config`, so the template's
+`--feed` is required and absolute. Open: the feed's location beyond a local folder, and a `dotnet tool` entry point.
