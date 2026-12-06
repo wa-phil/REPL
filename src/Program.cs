@@ -25,6 +25,9 @@ class Program
     static readonly List<string> fromEndpoints = new();
     static readonly List<string> toEndpoints = new();
     static bool ignoreNullability;
+    static bool listRules;
+    static readonly List<string> ruleFiles = new();
+    static readonly List<string> disabledCodes = new();
     static string? emit;
     static string? historyFile;
 
@@ -64,8 +67,16 @@ class Program
         return 0;
     }
 
+    static RuleSet BuildRules() => ruleFiles.Aggregate(RuleSet.Default, (set, file) => set.With(PluginLoader.Load(file).ToArray()));
+
     static int ValidateCommand()
     {
+        var rules = BuildRules();
+        if (listRules)
+        {
+            PluginLoader.Describe(rules).ToList().ForEach(Console.WriteLine);
+            return 0;
+        }
         if (string.IsNullOrEmpty(assembly) || !File.Exists(assembly)) return Fail("validate requires an existing --assembly <dll>.");
         using var inspector = AssemblyInspector.Open(assembly, references?.Split(';', StringSplitOptions.RemoveEmptyEntries));
         var reflected = ReflectionGraphBuilder.Build(inspector.Assembly, ns);
@@ -80,10 +91,12 @@ class Program
                 return 1;
             }
         }
-        var violations = RuleEngine.Run(reflected, spec, inspector.Assembly);
+        var disabled = disabledCodes.ToHashSet();
+        var violations = RuleEngine.Run(reflected, spec, inspector.Assembly, rules, disabled);
         violations.ToList().ForEach(v => Console.Error.WriteLine(v));
+        if (disabled.Count > 0) Console.WriteLine($"REPL validate: disabled {string.Join(", ", disabled.OrderBy(c => c, StringComparer.Ordinal))}");
         Console.WriteLine(violations.Count == 0
-            ? $"REPL validate: {reflected.Nodes.Count} nodes, no violations."
+            ? $"REPL validate: {reflected.Nodes.Count} nodes, {rules.Rules.Count} rules, no violations."
             : $"REPL validate: {violations.Count} violation(s).");
         return violations.Count == 0 ? 0 : 1;
     }
@@ -257,6 +270,11 @@ class Program
             ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"REPL : error REPL0000: {e}"));
             return 1;
         }
+        catch (RuleConfigurationException ex)
+        {
+            ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"REPL : error REPL0902: {e}"));
+            return 2;
+        }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"REPL : error REPL0999: {ex.GetType().Name}: {ex.Message}");
@@ -278,6 +296,9 @@ class Program
             { "from=", "With `inspect flow add|update`: a flow head, `Type` or `Type.Verb` (repeatable).", v => fromEndpoints.Add(v) },
             { "to=", "With `inspect flow add|update`: a flow tail, `Type` or `Type.Verb` (repeatable).", v => toEndpoints.Add(v) },
             { "ignore-nullability", "With diff: compare as if reference-type nullability annotations did not exist.", v => ignoreNullability = v != null },
+            { "rules=", "With validate: a rule file (.json templates, or a plugin assembly with IRule classes); repeatable.", v => ruleFiles.Add(v) },
+            { "disable=", "With validate: a rule code to switch off (repeatable); unknown codes are an error.", v => disabledCodes.Add(v) },
+            { "list-rules", "With validate: print the rule catalog and exit.", v => listRules = v != null },
             { "emit=", "With generate: comma-separated parts to emit: types, catalog, dispatcher (default all).", v => emit = v },
             { "history=", "With interactive: file that persists command history.", v => historyFile = v },
             { "namespace|n=", "Only include [Node] types in this namespace (with --assembly).", v => ns = v },

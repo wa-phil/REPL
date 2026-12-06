@@ -37,7 +37,7 @@ public static class CodeGenerator
             .ToArray();
     }
 
-    private static readonly string[] KnownPrefixes = ["command", "static", "flags", "flow-start:", "flow-tail:", "state:singleton", "state:flow:"];
+    private static readonly string[] KnownPrefixes = ["command", "static", "flags", "tag:", "flow-start:", "flow-tail:", "state:singleton", "state:flow:"];
 
     private static IEnumerable<string> ExternalErrors(GrammaticalFile g) =>
         g.Externals.Select(e => $"external type '{e}': cannot generate code without knowing its namespace; use a library type or write it by hand");
@@ -108,7 +108,8 @@ public static class CodeGenerator
     private static string Literal(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
     private static IEnumerable<string> AttributeLines(IEnumerable<string> annotations, string indent) =>
-        annotations.Where(a => a.StartsWith("flow-start:")).Select(a => $"{indent}[FlowStart({Literal(a[11..])})]")
+        annotations.Where(a => a.StartsWith("tag:")).Select(a => $"{indent}[Tag({Literal(a[4..])})]")
+            .Concat(annotations.Where(a => a.StartsWith("flow-start:")).Select(a => $"{indent}[FlowStart({Literal(a[11..])})]"))
             .Concat(annotations.Where(a => a.StartsWith("flow-tail:")).Select(a => $"{indent}[FlowTail({Literal(a[10..])})]"))
             .Concat(annotations.Where(a => a == "state:singleton").Select(_ => $"{indent}[StateSingleton]"))
             .Concat(annotations.Where(a => a.StartsWith("state:flow:")).Take(1)

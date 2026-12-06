@@ -10,10 +10,12 @@ public static class TestCompiler
 {
     public static string AttributesDll => typeof(NodeAttribute).Assembly.Location;
 
-    public static string Compile(string directory, string assemblyName, IEnumerable<(string Name, string Content)> files)
+    public static string ToolDll => typeof(REPL.Core.RuleSet).Assembly.Location;
+
+    public static string Compile(string directory, string assemblyName, IEnumerable<(string Name, string Content)> files, params string[] extraReferences)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Append(AttributesDll)
+            .Append(AttributesDll).Concat(extraReferences)
             .Select(p => MetadataReference.CreateFromFile(p));
         var compilation = CSharpCompilation.Create(
             assemblyName,

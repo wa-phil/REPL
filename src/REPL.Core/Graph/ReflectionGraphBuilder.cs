@@ -153,6 +153,7 @@ public static class ReflectionGraphBuilder
         return Named(all, "Command").Select(_ => "command")
             .Concat(Named(all, "FlowStart").SelectMany(StringArgs).Select(f => $"flow-start:{f}"))
             .Concat(Named(all, "FlowTail").SelectMany(StringArgs).Select(f => $"flow-tail:{f}"))
+            .Concat(Named(all, "Tag").SelectMany(StringArgs).Select(t => $"tag:{t}"))
             .Concat(Named(all, "StateSingleton").Select(_ => "state:singleton"))
             .Concat(Named(all, "StateFlowContext").SelectMany(StringArgs).Select(f => $"state:flow:{f}"));
     }

@@ -7,15 +7,26 @@
     <ReplToolDll>$(MSBuildThisFileDirectory)../tools/net10.0/REPL.dll</ReplToolDll>
   </PropertyGroup>
 
+  <!-- Rule plugins: `-p:ReplPlugin=true` compiles against the tool's own assembly (IRule, RuleContext, TypeGraph); it is not copied. -->
+  <ItemGroup Condition="'$(ReplPlugin)' == 'true'">
+    <Reference Include="REPL" HintPath="$(ReplToolDll)" Private="false" />
+  </ItemGroup>
+
   <!-- Post-compilation rule enforcement: any violation exits non-zero and fails the build. -->
   <Target Name="ReplValidate" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(ReplValidate)' == 'true'">
     <ItemGroup>
       <_ReplRef Include="@(ReferencePath)" Condition="'%(ReferencePath.FrameworkReferenceName)' == ''" />
     </ItemGroup>
+    <ItemGroup>
+      <_ReplRuleItem Include="$(ReplRules)" Condition="'$(ReplRules)' != ''" />
+      <_ReplDisableItem Include="$(ReplDisable)" Condition="'$(ReplDisable)' != ''" />
+    </ItemGroup>
     <PropertyGroup>
+      <_ReplRuleArgs>@(_ReplRuleItem->'--rules &quot;%(FullPath)&quot;', ' ')</_ReplRuleArgs>
+      <_ReplDisableArgs>@(_ReplDisableItem->'--disable %(Identity)', ' ')</_ReplDisableArgs>
       <_ReplGrammarArg Condition="'$(ReplGrammar)' != ''">--grammar &quot;$(ReplGrammar)&quot;</_ReplGrammarArg>
     </PropertyGroup>
-    <Exec Command="dotnet &quot;$(ReplToolDll)&quot; validate $(_ReplGrammarArg) --assembly &quot;$(TargetPath)&quot; --references &quot;@(_ReplRef->'%(FullPath)', ';')&quot;" />
+    <Exec Command="dotnet &quot;$(ReplToolDll)&quot; validate $(_ReplGrammarArg) $(_ReplRuleArgs) $(_ReplDisableArgs) --assembly &quot;$(TargetPath)&quot; --references &quot;@(_ReplRef->'%(FullPath)', ';')&quot;" />
   </Target>
 
 </Project>

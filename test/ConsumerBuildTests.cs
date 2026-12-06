@@ -15,14 +15,26 @@ public sealed class ConsumerBuildFixture : IDisposable
         if (pack.Code != 0) throw new InvalidOperationException("dotnet pack failed:" + Environment.NewLine + pack.Output);
     }
 
-    public (int Code, string Output) BuildConsumer(bool broken, string? spec = null)
+    public (int Code, string Output) BuildConsumer(bool broken, string? spec = null, params string[] properties)
     {
-        var dir = Path.Combine(Root, broken ? "broken" : spec is null ? "clean" : Path.GetFileNameWithoutExtension(spec));
+        var tag = properties.Length == 0 ? "" : "-" + string.Concat(properties.Select(p => p.GetHashCode().ToString("x")));
+        var dir = Path.Combine(Root, (broken ? "broken" : spec is null ? "clean" : Path.GetFileNameWithoutExtension(spec)) + tag);
         CopyDirectory(Path.Combine(RepoRoot, "samples", "Consumer"), dir);
         File.WriteAllText(Path.Combine(dir, "nuget.config"),
             $"""<configuration><packageSources><clear /><add key="local" value="{Path.Combine(Root, "feed")}" /></packageSources></configuration>""");
         var grammar = spec is null ? "" : Path.Combine(dir, "spec", spec);
-        return Run(dir, "build", "-p:RestorePackagesPath=" + Path.Combine(Root, "pkgs"), $"-p:Broken={broken.ToString().ToLowerInvariant()}", $"-p:ReplGrammar={grammar}");
+        return Run(dir, ["build", "-p:RestorePackagesPath=" + Path.Combine(Root, "pkgs"), $"-p:Broken={broken.ToString().ToLowerInvariant()}", $"-p:ReplGrammar={grammar}", .. properties]);
+    }
+
+    /// <summary>Builds the rule-plugin sample from the packed feed and returns its dll path.</summary>
+    public (int Code, string Output, string Dll) BuildPlugin()
+    {
+        var dir = Path.Combine(Root, "plugin");
+        CopyDirectory(Path.Combine(RepoRoot, "samples", "RulePlugin"), dir);
+        File.WriteAllText(Path.Combine(dir, "nuget.config"),
+            $"""<configuration><packageSources><clear /><add key="local" value="{Path.Combine(Root, "feed")}" /></packageSources></configuration>""");
+        var (code, output) = Run(dir, "build", "-p:RestorePackagesPath=" + Path.Combine(Root, "pkgs"));
+        return (code, output, Path.Combine(dir, "bin", "Debug", "net10.0", "RulePlugin.dll"));
     }
 
     private static void CopyDirectory(string from, string to)
@@ -92,5 +104,20 @@ public sealed class ConsumerBuildTests(ConsumerBuildFixture fixture) : IClassFix
 
         Assert.True(code == 0, output + error);
         Assert.True(output.Contains("credentials (Credentials):") && output.Contains("User (string)") && output.Contains("Session"), output);
+    }
+
+    [Fact]
+    public void PackedRulePlugin_CompilesAgainstOnlyTheSdk_AndFailsAConsumersBuildWithItsOwnCode()
+    {
+        var plugin = fixture.BuildPlugin();
+        Assert.True(plugin.Code == 0, plugin.Output);
+
+        var failing = fixture.BuildConsumer(broken: false, null, $"-p:ReplRules={plugin.Dll}");
+        Assert.NotEqual(0, failing.Code);
+        Assert.Contains("error ORG200: Account has 3 verbs; at most 2 allowed", failing.Output);
+
+        var disabled = fixture.BuildConsumer(broken: false, null, $"-p:ReplRules={plugin.Dll}", "-p:ReplDisable=ORG200");
+        Assert.True(disabled.Code == 0, disabled.Output);
+        Assert.Contains("disabled ORG200", disabled.Output);
     }
 }
