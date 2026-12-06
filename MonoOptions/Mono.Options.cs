@@ -1,3 +1,8 @@
+// Vendored upstream code: written before nullable reference annotations and targeting older framework APIs, so those
+// diagnostics are switched off for this file only (the rest of the repository treats warnings as errors).
+#nullable disable
+#pragma warning disable SYSLIB0003, SYSLIB0051, CS0672
+
 //
 // Options.cs
 //

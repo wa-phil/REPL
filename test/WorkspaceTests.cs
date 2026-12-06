@@ -201,7 +201,7 @@ public sealed class WorkspaceTests : IDisposable
 
         Assert.Equal(new[] { "../", "ref/", "sub/", "Good.dll" }.Where(l => l != "ref/"), entries.Select(e => e.Label));
         Assert.Equal(new[] { "../", "Deep.dll" }.Concat(["ref/"]).OrderBy(x => x), FileSystemMenu.List(Path.Combine(Tree(), "sub")).Select(e => e.Label).OrderBy(x => x));
-        Assert.Empty(FileSystemMenu.List(Path.Combine(Tree(), "sub", "ref")).Where(e => e.Kind == FileEntryKind.Assembly));
+        Assert.DoesNotContain(FileSystemMenu.List(Path.Combine(Tree(), "sub", "ref")), e => e.Kind == FileEntryKind.Assembly);
     }
 
     [Fact]

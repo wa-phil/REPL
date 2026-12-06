@@ -52,7 +52,7 @@ public sealed class DispatcherTests : IDisposable
         Assert.Equal(new[] { "Dispatcher.g.cs" }, CodeGenerator.Generate(GrammaticalFile.Deserialize("""{ "nouns": ["A"] }"""), "N", GenerateParts.Dispatcher).Select(f => f.Name));
 
     [Fact]
-    public void GeneratedAndReflectionDispatchers_ReturnTheSameRealValues()
+    public async Task GeneratedAndReflectionDispatchers_ReturnTheSameRealValues()
     {
         var (asm, graph, generated) = Both();
         var reflection = new ReflectionDispatcher(new RuntimeModel(asm, graph));
@@ -80,7 +80,7 @@ public sealed class DispatcherTests : IDisposable
             var moved = d.Invoke("Point", "Move(int,int)", point, [10, 20]).Value!;
             Assert.Equal(11, moved.GetType().GetProperty("X")!.GetValue(moved));
             Assert.Equal(22, moved.GetType().GetProperty("Y")!.GetValue(moved));
-            Assert.Equal(8, ((Task<int>)d.Invoke("Calc", "Later(int)", Activator.CreateInstance(asm.GetType("Conf.Calc")!), [4]).Value!).Result);
+            Assert.Equal(8, await (Task<int>)d.Invoke("Calc", "Later(int)", Activator.CreateInstance(asm.GetType("Conf.Calc")!), [4]).Value!);
         }
     }
 

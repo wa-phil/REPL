@@ -333,7 +333,5 @@ class Program
             default:
                 return Fail($"Unknown mode '{command}'. Modes: grammar, diff, generate, validate, interactive (the default), inspect; try --help.");
         }
-
-        return 0;
     }
 }

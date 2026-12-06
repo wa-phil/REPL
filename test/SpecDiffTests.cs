@@ -59,7 +59,6 @@ public sealed class SpecDiffTests
         mutate(spec);
 
         var entry = Assert.Single(GraphDiff.Compare(GrammarGraphBuilder.Build(spec), Reflected()));
-        Assert.Equal(change, entry.Change);
-        Assert.StartsWith(path, entry.Path);
+        Assert.True(entry.Change == change && entry.Path.StartsWith(path), $"{name}: got {entry}");
     }
 }
