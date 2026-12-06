@@ -467,3 +467,15 @@ an experiment path. Also: MIT licence, an up-to-date root README, and an agent-r
 Status (phase 8): steps 25-28 done. `LICENSE.txt` (MIT); package metadata and `AGENTS.md`/`README.md`/`LICENSE.txt` inside `REPL.SDK`; `scripts/publish-feed.sh`; `REPL.Templates` (`dotnet new repl-app --feed <absolute path>`) with a test that installs it
 into a throwaway template hive, scaffolds, and builds against only the feed; root README rewritten against the current implementation. Found on the way: NuGet does not expand `~` in `nuget.config`, so the template's
 `--feed` is required and absolute. Open: the feed's location beyond a local folder, and a `dotnet tool` entry point.
+
+## Phase 9: versioned release 1.0 from git tags
+
+Decisions (owner): the version comes from git tags named `vMAJOR.MINOR` (first tag `v1.0`); the build's version is `MAJOR.MINOR.N` where **N is the number of commits since the tag** (read as the
+third component, so a build exactly at `v1.0` is `1.0.0`). The version and the commit SHA are compiled into every binary in the repo (REPL, `REPL.Attributes`, the tools) and equal the package version.
+The feed is a `Feeds/` folder at the repository root. `CommandsMD` and the bundled Mono.Options (with the describer) are part of the SDK, so they ship in `REPL.SDK`.
+
+| Step | Deliverable | Gate |
+|------|-------------|------|
+| 29 | `Directory.Build.props/.targets`: version from `git describe`, SHA as `AssemblyInformationalVersion` metadata; fallback `0.0.0` when git or a tag is absent; `--version` prints version and SHA; man pages stay version-free so they do not drift per commit | test: version of REPL.dll, REPL.Attributes.dll, a tool and the nupkg all equal `git describe`'s; SHA matches HEAD |
+| 30 | `REPL.SDK` also carries `tools/commandsmd/` (CommandsMD) and the Mono.Options sources (`src/MonoOptions/`) with an opt-in `ReplMonoOptions` switch; template references the same version | test: nupkg lists them; a consumer compiles Mono.Options from the package |
+| 31 | `scripts/publish-feed.sh` defaults to `Feeds/`; tag `v1.0`; build and publish 1.0.0 into `Feeds/`; README, AGENTS.md, distribution doc updated | clean consumer restores `REPL.SDK` 1.0.0 from `Feeds/`; full suite green |
