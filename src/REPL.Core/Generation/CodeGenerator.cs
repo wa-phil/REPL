@@ -32,7 +32,7 @@ public static class CodeGenerator
             .ToArray();
     }
 
-    private static readonly string[] KnownPrefixes = ["command", "static", "flow-start:", "flow-tail:", "state:singleton", "state:flow:"];
+    private static readonly string[] KnownPrefixes = ["command", "static", "flags", "flow-start:", "flow-tail:", "state:singleton", "state:flow:"];
 
     private static IEnumerable<string> ExternalErrors(GrammaticalFile g) =>
         g.Externals.Select(e => $"external type '{e}': cannot generate code without knowing its namespace; use a library type or write it by hand");
@@ -47,6 +47,8 @@ public static class CodeGenerator
             .Concat(g.Records.SelectMany(r => r.Fields.Where(f => f.Validator is not null)
                 .Select(f => (r, f, Type: f.Validator!.Split('.')[0])).Where(x => declared.Contains(x.Type))
                 .Select(x => $"{x.r.Name}.{x.f.Name}: validator type '{x.Type}' clashes with a declared type")))
+            .Concat(g.Enums.Where(e => NodeAnnotations(g, e.Name).Contains("flags") && e.Values.Count(v => v != "None") > 31)
+                .Select(e => $"{e.Name}: a flags enum can have at most 31 members besides None"))
             .Concat(declared.Contains(CatalogName) ? [$"{CatalogName}: name is reserved for the generated catalog"] : [])
             .Concat(g.Records.SelectMany(r => r.Fields.Where(f => f.Validator is not null && !f.Validator.Contains('.'))
                 .Select(f => $"{r.Name}.{f.Name}: validator '{f.Validator}' must be written Type.Method")));
@@ -116,9 +118,14 @@ public static class CodeGenerator
         return Wrap(string.Join("\n", new[] { "[Node]" }.Concat(AttributeLines(NodeAnnotations(g, r.Name), "")).Append($"public sealed record {r.Name}")), body);
     }
 
-    private static string Enum(GrammaticalFile g, GrammarEnum e) =>
-        Wrap(string.Join("\n", new[] { "[Node]" }.Concat(AttributeLines(NodeAnnotations(g, e.Name), "")).Append($"public enum {e.Name}")),
-            "    " + string.Join(", ", e.Values.Select(Ident)));
+    private static string Enum(GrammaticalFile g, GrammarEnum e)
+    {
+        var flags = NodeAnnotations(g, e.Name).Contains("flags");
+        var bit = 0;
+        var members = e.Values.Select(v => flags ? $"{Ident(v)} = {(v == "None" ? "0" : $"1 << {bit++}")}" : Ident(v));
+        return Wrap(string.Join("\n", new[] { "[Node]" }.Concat(flags ? ["[Flags]"] : []).Concat(AttributeLines(NodeAnnotations(g, e.Name), "")).Append($"public enum {e.Name}")),
+            "    " + string.Join(", ", members));
+    }
 
     private static IReadOnlyList<string> ValidatorTypes(GrammaticalFile g) =>
         g.Records.SelectMany(r => r.Fields.Where(f => f.Validator is not null).Select(f => (Parts: f.Validator!.Split('.'), f.Type)))

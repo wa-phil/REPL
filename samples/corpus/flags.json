@@ -1,0 +1,10 @@
+{
+  "nouns": ["Guard"],
+  "enums": [
+    { "name": "Perm", "values": ["None", "Read", "Write", "Exec"] },
+    { "name": "Level", "values": ["Low", "High"] }
+  ],
+  "annotations": { "Perm": ["flags"] },
+  "records": [ { "name": "Grant", "fields": [ { "name": "Access", "type": "Perm" }, { "name": "Level", "type": "Level" } ] } ],
+  "verbs": [ { "name": "Check", "on": "Guard", "inputs": [ { "name": "grant", "type": "Grant" } ], "outputs": [ { "name": "result", "type": "bool", "returns": true } ] } ]
+}

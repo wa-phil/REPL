@@ -16,11 +16,22 @@ public static class ReflectionGraphBuilder
     public static TypeGraph Build(Assembly assembly, string? includeNamespace = null)
     {
         var types = SafeGetTypes(assembly).Where(t => IsNode(t, includeNamespace)).ToArray();
-        var errors = Collisions(types).Concat(types.SelectMany(OrphanFlowMethods)).ToArray();
+        var errors = Collisions(types).Concat(types.SelectMany(OrphanFlowMethods)).Concat(types.SelectMany(FlagsErrors)).ToArray();
         if (errors.Length > 0) throw new GraphBuildException(errors);
         var subject = assembly.GetName().Name;
         return types.Aggregate(new TypeGraphBuilder(), (b, t) => AddType(b, t, subject)).Build();
     }
+
+    private static bool IsFlags(Type type) => type.IsEnum && type.GetCustomAttributesData().Any(a => a.AttributeType.FullName == "System.FlagsAttribute");
+
+    // The graph keeps member names only, so a [Flags] enum must be None = 0 plus consecutive single bits (1, 2, 4, ...).
+    private static IEnumerable<string> FlagsErrors(Type type) =>
+        !IsFlags(type) ? []
+            : type.GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Select(f => (f.Name, Value: Convert.ToInt64(f.GetRawConstantValue())))
+                .Where(m => !(m.Name == "None" && m.Value == 0)).Select((m, i) => (m, Expected: 1L << i))
+                .Where(x => x.m.Value != x.Expected)
+                .Select(x => $"{type.Name}.{x.m.Name}: [Flags] members must be consecutive single bits (expected {x.Expected}, found {x.m.Value}); composite and skipped values cannot be represented");
 
     private static IEnumerable<string> Collisions(Type[] types) =>
         types.GroupBy(t => t.Name).Where(g => g.Count() > 1)
@@ -50,7 +61,7 @@ public static class ReflectionGraphBuilder
     private static TypeGraphBuilder AddType(TypeGraphBuilder builder, Type type, string? subject)
     {
         builder = SignatureTypes(type).SelectMany(t => ExternalNames(t, subject)).Aggregate(builder, (b, e) => b.AddExternal(e));
-        var withNode = Annotations(type.GetCustomAttributesData())
+        var withNode = Annotations(type.GetCustomAttributesData()).Concat(IsFlags(type) ? ["flags"] : [])
             .Aggregate(builder.AddNode(type.Name, KindOf(type)), (b, a) => b.AddAnnotation(type.Name, a));
         var withMembers = type.IsEnum
             ? EnumValues(type).Aggregate(withNode, (b, v) => b.AddValue(type.Name, v))
