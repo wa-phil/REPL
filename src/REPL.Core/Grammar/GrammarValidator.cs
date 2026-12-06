@@ -10,6 +10,7 @@ public static class GrammarValidator
     {
         var declared = g.Nouns.Concat(g.Records.Select(r => r.Name)).Concat(g.Enums.Select(e => e.Name)).ToArray();
         var known = declared.ToHashSet();
+        var enums = g.Enums.Select(e => e.Name).ToHashSet();
         bool Resolves(string id) =>
             known.Contains(id) || TypeNames.BuiltIns.Contains(id) || TypeNames.LibraryTypes.Contains(id);
         IEnumerable<string> BadRefs(string where, string type) =>
@@ -24,7 +25,7 @@ public static class GrammarValidator
             r.Fields.SelectMany(f => BadRefs($"{r.Name}.{f.Name}", f.Type))
                 .Concat(Dupes($"record {r.Name}", r.Fields.Select(f => f.Name), "field")));
         var enumErrors = g.Enums.SelectMany(e => Dupes($"enum {e.Name}", e.Values, "value"));
-        var verbErrors = g.Verbs.SelectMany(v => ValidateVerb(v, known, BadRefs));
+        var verbErrors = g.Verbs.SelectMany(v => ValidateVerb(v, known, enums, BadRefs));
         var overloads = g.Verbs.GroupBy(v => (v.On, Sig(v))).Where(x => x.Count() > 1)
             .Select(x => $"verb {x.Key.On}.{x.Key.Item2} is declared more than once");
         var aliasClashes = g.Verbs.GroupBy(v => v.On).SelectMany(on =>
@@ -46,10 +47,12 @@ public static class GrammarValidator
         $"{v.Name}({string.Join(",", v.Inputs.Select(i => i.Type).Concat(v.Outputs.Where(o => o.Out).Select(o => "out " + o.Type)))})";
 
     private static IEnumerable<string> ValidateVerb(
-        GrammarVerb v, HashSet<string> known, Func<string, string, IEnumerable<string>> badRefs)
+        GrammarVerb v, HashSet<string> known, HashSet<string> enums, Func<string, string, IEnumerable<string>> badRefs)
     {
         var where = $"verb {v.On}.{v.Name}";
-        var onErrors = known.Contains(v.On) ? [] : new[] { $"{where}: receiver '{v.On}' is not a declared type" };
+        var onErrors = !known.Contains(v.On) ? new[] { $"{where}: receiver '{v.On}' is not a declared type" }
+            : enums.Contains(v.On) ? [$"{where}: an enum cannot be a verb receiver"]
+            : Array.Empty<string>();
         var nameErrors = string.IsNullOrWhiteSpace(v.Name) ? new[] { $"verb on '{v.On}' has no name" } : [];
         var shape = v.Outputs.SelectMany(o =>
             (o.Returns, o.Out) switch

@@ -1,0 +1,14 @@
+{
+  "nouns": ["S", "E", "R", "F"],
+  "records": [ { "name": "Ctx", "fields": [ { "name": "Id", "type": "int" }, { "name": "Counter", "type": "int" } ] } ],
+  "annotations": {
+    "S": ["flow-start:signup"], "E": ["flow-tail:signup"],
+    "R": ["flow-start:reset"], "F": ["flow-tail:reset"],
+    "Ctx": ["state:flow:signup", "state:flow:reset"]
+  },
+  "verbs": [
+    { "name": "Go", "on": "S", "inputs": [ { "name": "ctx", "type": "Ctx" } ], "outputs": [ { "name": "r", "type": "E", "returns": true } ] },
+    { "name": "Go", "on": "R", "inputs": [ { "name": "ctx", "type": "Ctx" } ], "outputs": [ { "name": "r", "type": "F", "returns": true } ] },
+    { "name": "Update", "on": "Ctx", "inputs": [ { "name": "id", "type": "int" } ], "outputs": [ { "name": "r", "type": "Ctx", "returns": true } ] }
+  ]
+}

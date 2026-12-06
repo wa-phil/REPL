@@ -1,0 +1,13 @@
+{
+  "nouns": ["Machine"],
+  "records": [ { "name": "Packet", "fields": [
+    { "name": "class", "type": "string" },
+    { "name": "event", "type": "int" },
+    { "name": "Quote", "type": "string", "regex": "^\"[a-z]*\\\\d$" } ] } ],
+  "enums": [ { "name": "Mode", "values": ["new", "default", "Plain"] } ],
+  "verbs": [
+    { "name": "Send", "on": "Machine", "aliases": ["Emit"],
+      "inputs": [ { "name": "params", "type": "Packet" }, { "name": "object", "type": "Mode" } ],
+      "outputs": [ { "name": "out", "type": "bool", "out": true }, { "name": "ref", "type": "string", "out": true } ] }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "nouns": ["Library", "Book"],
+  "records": [ { "name": "Shelf", "fields": [
+    { "name": "Books", "type": "List<Book>" },
+    { "name": "Index", "type": "Dictionary<string,Book[]>" },
+    { "name": "Opened", "type": "DateTime?" } ] } ],
+  "verbs": [
+    { "name": "Find", "on": "Library", "inputs": [ { "name": "titles", "type": "IReadOnlyList<string>" } ], "outputs": [ { "name": "r", "type": "Task<Shelf>", "returns": true } ] },
+    { "name": "Reset", "on": "Library" },
+    { "name": "Count", "on": "Book", "outputs": [ { "name": "r", "type": "long", "returns": true } ] }
+  ]
+}

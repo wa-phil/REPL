@@ -1,0 +1,30 @@
+{
+  "nouns": ["Settings", "Wizard"],
+  "annotations": {
+    "Settings": ["state:singleton"],
+    "Wizard": ["flow-start:signup", "state:flow:signup", "state:flow:reset"]
+  },
+  "enums": [ { "name": "Level", "values": ["Low", "High"] } ],
+  "records": [ { "name": "Account", "fields": [
+    { "name": "Name", "type": "string", "regex": "^[a-z]+$" },
+    { "name": "Age", "type": "int", "validator": "Rules.Check" },
+    { "name": "Levels", "type": "List<Level>" },
+    { "name": "Maybe", "type": "int?" },
+    { "name": "Tags", "type": "string[]" } ] } ],
+  "verbs": [
+    { "name": "Begin", "on": "Wizard", "annotations": ["command", "flow-start:signup"],
+      "inputs": [ { "name": "name", "type": "string" } ],
+      "outputs": [ { "name": "result", "type": "Account", "returns": true } ] },
+    { "name": "Run", "on": "Wizard", "aliases": ["Go", "Execute"],
+      "inputs": [ { "name": "x", "type": "int" } ],
+      "outputs": [ { "name": "result", "type": "int", "returns": true } ] },
+    { "name": "Run", "on": "Wizard",
+      "inputs": [ { "name": "x", "type": "string" } ],
+      "outputs": [ { "name": "result", "type": "int", "returns": true } ] },
+    { "name": "Create", "on": "Wizard", "annotations": ["static"],
+      "outputs": [ { "name": "result", "type": "Wizard", "returns": true } ] },
+    { "name": "Try", "on": "Wizard", "annotations": ["flow-tail:signup"],
+      "inputs": [ { "name": "map", "type": "Dictionary<string,int>" } ],
+      "outputs": [ { "name": "result", "type": "bool", "returns": true }, { "name": "level", "type": "Level", "out": true } ] }
+  ]
+}

@@ -46,6 +46,25 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public void Generate_SampleGrammar_WritesCompilableFiles()
+    {
+        var (code, _, _) = Run("generate", "--grammar", Path.Combine(Samples, "login.json"), "--out", _dir, "--namespace", "Demo");
+
+        Assert.Equal(0, code);
+        Assert.Contains("namespace Demo;", File.ReadAllText(Path.Combine(_dir, "User.g.cs")));
+        Assert.True(File.Exists(Path.Combine(_dir, "Catalog.g.cs")));
+    }
+
+    [Fact]
+    public void Generate_InvalidGrammar_ExitsOne()
+    {
+        var bad = Path.Combine(_dir, "bad.json");
+        File.WriteAllText(bad, """{ "nouns": ["A"], "annotations": { "A": ["state:weird"] } }""");
+
+        Assert.Equal(1, Run("generate", "--grammar", bad, "--out", Path.Combine(_dir, "o")).Code);
+    }
+
+    [Fact]
     public void Grammar_MissingArgs_ExitsTwo() => Assert.Equal(2, Run("grammar").Code);
 
     [Fact]

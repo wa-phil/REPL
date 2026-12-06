@@ -85,6 +85,25 @@ class Program
         return violations.Count == 0 ? 0 : 1;
     }
 
+    static int GenerateCommand()
+    {
+        if (string.IsNullOrEmpty(grammar) || !File.Exists(grammar) || string.IsNullOrEmpty(outPath))
+            return Fail("generate requires an existing --grammar <file> and --out <directory>.");
+        try
+        {
+            var files = CodeGenerator.Generate(GrammaticalFile.Deserialize(File.ReadAllText(grammar)), ns ?? "Generated");
+            Directory.CreateDirectory(outPath);
+            files.ToList().ForEach(f => File.WriteAllText(Path.Combine(outPath, f.Name), f.Content));
+            Console.WriteLine($"REPL generate: wrote {files.Count} file(s) to {outPath}");
+            return 0;
+        }
+        catch (GrammarException ex)
+        {
+            ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
+            return 1;
+        }
+    }
+
     static int Fail(string message)
     {
         Console.Error.WriteLine(message);
@@ -180,8 +199,7 @@ class Program
             case "diff":
                 return DiffCommand();
             case "generate":
-                Stub("generate", "M4", $"--grammar {grammar} --graph {graph} --out {outPath}");
-                break;
+                return GenerateCommand();
             case "validate":
                 return ValidateCommand();
             case "interactive":
