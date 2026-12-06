@@ -8,13 +8,8 @@ namespace REPL.Tests;
 /// </summary>
 public class SmokeTests
 {
-    private static string ReplDll()
-    {
-        // The REPL project target framework is net10.0.
-        var dll = Path.Combine(AppContext.BaseDirectory, "..", "..", "..",
-            "bin", "Debug", "net10.0", "REPL.dll");
-        return Path.GetFullPath(dll);
-    }
+    // The test project references the exe project, so REPL.dll sits beside the test assembly.
+    private static string ReplDll() => Path.Combine(AppContext.BaseDirectory, "REPL.dll");
 
     [Fact]
     public void Version_ProducesVersionString()
