@@ -166,6 +166,12 @@ order below so errors compound usefully.
 Each validator returns structured violations (flow id, missing nodes/methods, topological
 order) so the printer formats them identically to the README's contract.
 
+### 7.0 Extensible rules
+
+Validation is a `RuleSet` of `IRule`s; the four built-in validators are rules in `RuleSet.Default`. More come from JSON templates, plugin
+assemblies (`--rules`, `-p:ReplRules=`) or code; codes are hygiene-checked, rules are isolated, codes can be disabled, and `[Tag]` gives rules
+consumer-defined markers to key on. See [rules.md](rules.md).
+
 ### 7.1 Rule codes (implemented)
 
 | Code | Rule |
@@ -193,7 +199,14 @@ parameter does not implement a spec'd `Color?`. Consequences: annotated code dif
 
 ## 8. `REPL interactive` (runtime)
 
-`REPL interactive --assembly a.dll [--namespace ns] [--history file]` loads the assembly **for execution** (`RuntimeLoader`: dependencies
+`REPL` (or `REPL interactive`) starts a session; `--assembly a.dll [--namespace ns] [--history file]` preloads assemblies, and `load` adds more at any time.
+Each loaded assembly is a self-contained program: its own collectible load context (loaded from bytes, so rebuilding it cannot crash the tool;
+`REPL.Attributes` is shared with the tool), model, dispatcher, state and flows. Words are routed across programs and ambiguity is asked about;
+cross-assembly flows and state are not supported. `load` opens the **file system as a menu** rooted at the working directory (`../`,
+sub-directories, and managed assemblies that use `[Node]`; reference assemblies, native libraries and attribute-free assemblies are left out),
+`load path`, `unload name`, `assemblies`, `cd`, `pwd`, `rules` are the scriptable forms. Bare `REPL` with another mode's options (a forgotten mode word) exits 2.
+
+The original description follows: it loads the assembly **for execution** (`RuntimeLoader`: dependencies
 resolved from its `deps.json`), builds the graph from it, and runs a session. Commands are `type verb` or a bare `verb` (any case, aliases
 included); arguments are collected by forms and menus, never typed inline. Built-ins: `help types flows flow state history menu quit`.
 
@@ -210,6 +223,14 @@ included); arguments are collected by forms and menus, never typed inline. Built
 - **State.** `[StateSingleton]` types are created once; flow-context records are keyed by (flow, type) and replaced by the newest value;
   other types remember their latest value. Starting a flow (`[FlowStart]` verb) or running a verb that is on exactly one flow's path
   activates that flow; `flow <name>` selects one explicitly.
+
+### 8.1 Self-hosting
+
+REPL is a REPL project: `Workbench` (`Reflect`, `LoadGrammar`) and verbs on `TypeGraph` (`Validate`, `Diff`, `ExtractGrammar`, `Inspect`) and
+`GrammaticalFile` (`ToGraph`, `Generate`) form real flows (`check`, `diff`, `extract`, `author`), with `Violation`, `DiffEntry`, `DiffChange`,
+`GeneratedFile` and `CheckOptions` as records/enums. The CLI modes call these verbs, `REPL interactive --assembly REPL.dll` exposes them as
+commands, every build validates the fresh REPL.dll, and `spec/repl.json` is its checked-in spec (self-diff and a mutated-spec REPL0100 test
+guard it). Values whose type defines its own `ToString()` print through it (`TypeGraph(12 nodes)`).
 
 ## 9. `REPL inspect`
 

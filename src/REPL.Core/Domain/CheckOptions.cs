@@ -1,0 +1,18 @@
+using REPL.Attributes;
+
+namespace REPL.Core;
+
+/// <summary>
+/// How to validate: an optional grammar file whose flows are the expected spec, optional rule files (`;`-separated: .json templates or plugin
+/// assemblies), and rule codes to switch off (`;`-separated). A record, so the interactive session can collect it with a form.
+/// </summary>
+[Node]
+public sealed record CheckOptions(string? Spec = null, string? Rules = null, string? Disable = null)
+{
+    private static string[] Split(string? list) => (list ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>The built-in rules plus every rule file.</summary>
+    public RuleSet BuildRuleSet() => Split(Rules).Aggregate(RuleSet.Default, (set, file) => set.With(PluginLoader.Load(file).ToArray()));
+
+    public IReadOnlySet<string> DisabledCodes() => Split(Disable).ToHashSet();
+}

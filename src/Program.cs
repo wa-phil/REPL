@@ -1,5 +1,5 @@
-﻿// REPL SDK — single multi-mode executable. Modes: grammar, diff, generate, validate, inspect
-// and interactive (all implemented).
+﻿// REPL SDK — single multi-mode executable. Modes: interactive (the default), grammar, diff, generate, validate, inspect.
+// Every mode runs through the annotated verbs of Workbench / TypeGraph / GrammaticalFile (the tool's own self-description).
 //
 // All command-line parsing is delegated to the vendored Mono.Options library
 // (MonoOptions/Mono.Options.cs at the repo root): the first leftover (non-option) argument
@@ -15,6 +15,8 @@ using REPL.Core;
 
 class Program
 {
+    // The tool's own operations (see Workbench): every mode below runs through these annotated verbs.
+    static readonly Workbench workbench = new();
     static bool showVersion;
     static bool showHelp;
     static string? grammar;
@@ -54,8 +56,7 @@ class Program
             Console.Error.WriteLine($"Assembly not found: {assembly}");
             return null;
         }
-        using var inspector = AssemblyInspector.Open(assembly, references?.Split(';', StringSplitOptions.RemoveEmptyEntries));
-        return ReflectionGraphBuilder.Build(inspector.Assembly, ns);
+        return workbench.Reflect(assembly, ns, references);
     }
 
     static int ExtractGrammarCommand()
@@ -63,38 +64,26 @@ class Program
         var reflected = ReflectGraph();
         if (reflected is null || string.IsNullOrEmpty(outPath))
             return reflected is null ? 2 : Fail("extracting a grammar requires --out <file>.");
-        var spec = GrammarFromGraphBuilder.Build(reflected).Serialize();
+        var spec = reflected.ExtractGrammar().Serialize();
         WriteGraphArtifact(outPath, spec, "grammar.json");
         Console.WriteLine($"REPL grammar: extracted {reflected.Nodes.Count} nodes — wrote {outPath}");
         return 0;
     }
 
-    static RuleSet BuildRules() => ruleFiles.Aggregate(RuleSet.Default, (set, file) => set.With(PluginLoader.Load(file).ToArray()));
-
     static int ValidateCommand()
     {
-        var rules = BuildRules();
+        var options = new CheckOptions(grammar, string.Join(";", ruleFiles), string.Join(";", disabledCodes));
+        var rules = options.BuildRuleSet();
         if (listRules)
         {
             PluginLoader.Describe(rules).ToList().ForEach(Console.WriteLine);
             return 0;
         }
         if (string.IsNullOrEmpty(assembly) || !File.Exists(assembly)) return Fail("validate requires an existing --assembly <dll>.");
-        using var inspector = AssemblyInspector.Open(assembly, references?.Split(';', StringSplitOptions.RemoveEmptyEntries));
-        var reflected = ReflectionGraphBuilder.Build(inspector.Assembly, ns);
-        TypeGraph? spec = null;
-        if (!string.IsNullOrEmpty(grammar))
-        {
-            if (!File.Exists(grammar)) return Fail($"Grammar file not found: {grammar}");
-            try { spec = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar))); }
-            catch (GrammarException ex)
-            {
-                ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"REPL : error REPL0000: {e}"));
-                return 1;
-            }
-        }
-        var disabled = disabledCodes.ToHashSet();
-        var violations = RuleEngine.Run(reflected, spec, inspector.Assembly, rules, disabled);
+        if (!string.IsNullOrEmpty(grammar) && !File.Exists(grammar)) return Fail($"Grammar file not found: {grammar}");
+        var reflected = workbench.Reflect(assembly, ns, references);
+        var disabled = options.DisabledCodes();
+        var violations = reflected.Validate(options);
         violations.ToList().ForEach(v => Console.Error.WriteLine(v));
         if (disabled.Count > 0) Console.WriteLine($"REPL validate: disabled {string.Join(", ", disabled.OrderBy(c => c, StringComparer.Ordinal))}");
         Console.WriteLine(violations.Count == 0
@@ -102,11 +91,6 @@ class Program
             : $"REPL validate: {violations.Count} violation(s).");
         return violations.Count == 0 ? 0 : 1;
     }
-
-    static GenerateParts EmitParts() =>
-        string.IsNullOrEmpty(emit) ? GenerateParts.All
-        : emit.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(p => Enum.Parse<GenerateParts>(p, ignoreCase: true)).Aggregate((GenerateParts)0, (a, b) => a | b);
 
     static int InteractiveCommand()
     {
@@ -123,7 +107,7 @@ class Program
             return Fail("generate requires an existing --grammar <file> and --out <directory>.");
         try
         {
-            var files = CodeGenerator.Generate(GrammaticalFile.Deserialize(File.ReadAllText(grammar)), ns ?? "Generated", EmitParts());
+            var files = workbench.LoadGrammar(grammar).Generate(ns ?? "Generated", emit);
             Directory.CreateDirectory(outPath);
             files.ToList().ForEach(f => File.WriteAllText(Path.Combine(outPath, f.Name), f.Content));
             Console.WriteLine($"REPL generate: wrote {files.Count} file(s) to {outPath}");
@@ -141,7 +125,7 @@ class Program
         TypeGraph? target;
         try
         {
-            target = !string.IsNullOrEmpty(grammar) && File.Exists(grammar) ? GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar)))
+            target = !string.IsNullOrEmpty(grammar) && File.Exists(grammar) ? workbench.LoadGrammar(grammar).ToGraph()
                 : !string.IsNullOrEmpty(graph) && File.Exists(graph) ? TypeGraphSerializer.Deserialize(File.ReadAllText(graph))
                 : !string.IsNullOrEmpty(assembly) ? ReflectGraph()
                 : null;
@@ -152,7 +136,7 @@ class Program
             return 1;
         }
         if (target is null) return Fail("inspect requires one existing input: --grammar <file>, --graph <file>, or --assembly <dll>.");
-        Console.Write(InspectReport.Render(target));
+        Console.Write(target.Inspect());
         return 0;
     }
 
@@ -183,7 +167,7 @@ class Program
 
     static int ShowFlows(string? name)
     {
-        var spec = !string.IsNullOrEmpty(grammar) && File.Exists(grammar) ? GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar))) : null;
+        var spec = !string.IsNullOrEmpty(grammar) && File.Exists(grammar) ? workbench.LoadGrammar(grammar).ToGraph() : null;
         var actual = !string.IsNullOrEmpty(assembly) ? ReflectGraph() : null;
         if (spec is null && actual is null) return Fail("pass --grammar <file> and/or --assembly <dll>.");
         var lines = name is null ? FlowEditor.List(spec ?? actual!) : FlowEditor.Show(spec ?? actual!, name, spec is null ? null : actual);
@@ -221,14 +205,7 @@ class Program
             return Fail("diff requires an existing --grammar <file>.");
         var implementation = ReflectGraph();
         if (implementation is null) return 2;
-        TypeGraph specGraph;
-        try { specGraph = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar))); }
-        catch (GrammarException ex)
-        {
-            ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
-            return 1;
-        }
-        var entries = GraphDiff.Compare(specGraph, implementation, ignoreNullability);
+        var entries = implementation.Diff(grammar, ignoreNullability);
         entries.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
         Console.WriteLine(entries.Count == 0
             ? "REPL diff: implementation matches spec."
@@ -299,6 +276,7 @@ class Program
             if (Environment.GetEnvironmentVariable("REPL_DEBUG") is not null) Console.Error.WriteLine(ex);
             return 3;
         }
+        finally { workbench.Dispose(); }
     }
 
     static int Run(string[] args)

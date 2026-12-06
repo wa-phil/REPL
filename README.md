@@ -29,9 +29,10 @@ exits non-zero on drift (`--ignore-nullability` for specs written before nullabl
 * `#REPL# generate` - generates compilable C# from a grammar: types, a catalog for tab completion and forms, and a compiled
 dispatcher (`--emit types,catalog,dispatcher` selects parts).
 * `#REPL# validate` - reads a project's compiled assembly, builds the type graph, and enforces the properties/rules.
-Exits non-zero (build error) on any violation.
-* `#REPL# interactive` - the runtime REPL: loads an assembly, then offers commands with menus, forms, history and tab completion
-(`--assembly a.dll`; works on piped input too).
+Exits non-zero (build error) on any violation. Rules are extensible: JSON templates, plugin assemblies, `[Tag]` markers (see docs/rules.md).
+* `#REPL#` / `#REPL# interactive` - the default mode, the runtime REPL: a session that offers commands with menus, forms, history and tab
+completion. `load` browses the file system from the working directory to add assemblies (or `--assembly a.dll`; works on piped input too).
+REPL is itself a REPL project: `REPL interactive --assembly REPL.dll` drives REPL with REPL, and every build validates the tool against its own rules.
 * `#REPL# inspect` - non-interactive introspection of the graph and CRUD of flows in the grammar file
 (`inspect flows`, `inspect flow show|add|update|remove NAME --from X --to Y`).
 

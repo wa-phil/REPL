@@ -264,3 +264,18 @@ itself; (4) validations should be extensible generically.
   the file-system root.
 - **Not supported (documented):** cross-assembly flows and state; `ToString()` printing changes output for consumer types that override
   it; plugins execute code during the build.
+
+## Status (phase 3)
+
+Steps 14–17 are done. Evidence and the things the gates found:
+
+| Step | Evidence |
+|------|----------|
+| 14 Rules | `IRule`/`RuleSet`; built-ins as rules; JSON templates; plugins compiled against only `REPL.SDK` (`samples/RulePlugin`) fail a consumer's real build with their own code, `ReplDisable` clears it; `[Tag]`; hygiene (reserved/duplicate codes, isolation, unknown disable) |
+| 15 Workspace | `LoadedProgram`; collectible contexts; same-named assemblies side by side; reload; the tool's own `REPL.dll`; file menu with reference/native/attribute-free/unreadable/root fixtures. **Found:** memory-mapped loading let a rebuild crash the host (SIGBUS), so assemblies load from bytes, with a regression test |
+| 16 Default mode | bare `REPL`, `--assembly`-only, stray options exit 2, `--help`; real pty gate: bare `REPL`, `load`, descend, load, run a command |
+| 17 Self-hosting | annotated real types; CLI modes run through the verbs; build-time self-validation with named opt-out (verified both ways); `spec/repl.json`; self-diff; mutated spec fails REPL0100; REPL (piped) reflects and validates another assembly using its own commands |
+
+Not supported / limits: cross-assembly flows and state; rule plugins run code in the validating process; `ToString()` printing changes output
+for consumer types that define one; spec drift is a test, not a build error (so the tool can always be rebuilt); a plugin must be compiled
+against the same REPL.SDK version it runs under; Windows is untested.

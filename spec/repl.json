@@ -1,0 +1,292 @@
+{
+  "nouns": [
+    "GrammaticalFile",
+    "TypeGraph",
+    "Workbench"
+  ],
+  "verbs": [
+    {
+      "name": "Generate",
+      "on": "GrammaticalFile",
+      "aliases": [],
+      "annotations": [
+        "command",
+        "flow-tail:author"
+      ],
+      "inputs": [
+        {
+          "name": "ns",
+          "type": "string",
+          "returns": false,
+          "out": false
+        },
+        {
+          "name": "parts",
+          "type": "string?",
+          "returns": false,
+          "out": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "IReadOnlyList\u003CGeneratedFile\u003E",
+          "returns": true,
+          "out": false
+        }
+      ]
+    },
+    {
+      "name": "ToGraph",
+      "on": "GrammaticalFile",
+      "aliases": [],
+      "annotations": [],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "TypeGraph",
+          "returns": true,
+          "out": false
+        }
+      ]
+    },
+    {
+      "name": "Diff",
+      "on": "TypeGraph",
+      "aliases": [],
+      "annotations": [
+        "command",
+        "flow-tail:diff"
+      ],
+      "inputs": [
+        {
+          "name": "grammar",
+          "type": "string",
+          "returns": false,
+          "out": false
+        },
+        {
+          "name": "ignoreNullability",
+          "type": "bool",
+          "returns": false,
+          "out": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "IReadOnlyList\u003CDiffEntry\u003E",
+          "returns": true,
+          "out": false
+        }
+      ]
+    },
+    {
+      "name": "ExtractGrammar",
+      "on": "TypeGraph",
+      "aliases": [],
+      "annotations": [
+        "command",
+        "flow-tail:extract"
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "GrammaticalFile",
+          "returns": true,
+          "out": false
+        }
+      ]
+    },
+    {
+      "name": "Inspect",
+      "on": "TypeGraph",
+      "aliases": [],
+      "annotations": [],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "string",
+          "returns": true,
+          "out": false
+        }
+      ]
+    },
+    {
+      "name": "Validate",
+      "on": "TypeGraph",
+      "aliases": [],
+      "annotations": [
+        "command",
+        "flow-tail:check"
+      ],
+      "inputs": [
+        {
+          "name": "options",
+          "type": "CheckOptions",
+          "returns": false,
+          "out": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "IReadOnlyList\u003CViolation\u003E",
+          "returns": true,
+          "out": false
+        }
+      ]
+    },
+    {
+      "name": "LoadGrammar",
+      "on": "Workbench",
+      "aliases": [],
+      "annotations": [
+        "command",
+        "flow-start:author"
+      ],
+      "inputs": [
+        {
+          "name": "path",
+          "type": "string",
+          "returns": false,
+          "out": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "GrammaticalFile",
+          "returns": true,
+          "out": false
+        }
+      ]
+    },
+    {
+      "name": "Reflect",
+      "on": "Workbench",
+      "aliases": [],
+      "annotations": [
+        "command",
+        "flow-start:check",
+        "flow-start:diff",
+        "flow-start:extract"
+      ],
+      "inputs": [
+        {
+          "name": "assembly",
+          "type": "string",
+          "returns": false,
+          "out": false
+        },
+        {
+          "name": "ns",
+          "type": "string?",
+          "returns": false,
+          "out": false
+        },
+        {
+          "name": "references",
+          "type": "string?",
+          "returns": false,
+          "out": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "TypeGraph",
+          "returns": true,
+          "out": false
+        }
+      ]
+    }
+  ],
+  "records": [
+    {
+      "name": "CheckOptions",
+      "fields": [
+        {
+          "name": "Spec",
+          "type": "string?",
+          "mutable": false
+        },
+        {
+          "name": "Rules",
+          "type": "string?",
+          "mutable": false
+        },
+        {
+          "name": "Disable",
+          "type": "string?",
+          "mutable": false
+        }
+      ]
+    },
+    {
+      "name": "DiffEntry",
+      "fields": [
+        {
+          "name": "Change",
+          "type": "DiffChange",
+          "mutable": false
+        },
+        {
+          "name": "Path",
+          "type": "string",
+          "mutable": false
+        },
+        {
+          "name": "Message",
+          "type": "string",
+          "mutable": false
+        }
+      ]
+    },
+    {
+      "name": "GeneratedFile",
+      "fields": [
+        {
+          "name": "Name",
+          "type": "string",
+          "mutable": false
+        },
+        {
+          "name": "Content",
+          "type": "string",
+          "mutable": false
+        }
+      ]
+    },
+    {
+      "name": "Violation",
+      "fields": [
+        {
+          "name": "Code",
+          "type": "string",
+          "mutable": false
+        },
+        {
+          "name": "Message",
+          "type": "string",
+          "mutable": false
+        }
+      ]
+    }
+  ],
+  "enums": [
+    {
+      "name": "DiffChange",
+      "values": [
+        "Missing",
+        "Extra",
+        "Changed"
+      ]
+    }
+  ],
+  "externals": [],
+  "annotations": {}
+}

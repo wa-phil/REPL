@@ -9,7 +9,8 @@ namespace REPL.Core;
 /// the reflection builder (from a compiled assembly) produce a graph of this shape; the defining
 /// invariant is that they must be <em>identical</em> for the same subject. See design §4.1.
 /// </summary>
-public sealed class TypeGraph : IEquatable<TypeGraph>
+[REPL.Attributes.Node]
+public sealed partial class TypeGraph : IEquatable<TypeGraph>
 {
     /// <summary>All nodes in the graph, in the order they were added.</summary>
     public IReadOnlyList<TypeGraphNode> Nodes { get; }

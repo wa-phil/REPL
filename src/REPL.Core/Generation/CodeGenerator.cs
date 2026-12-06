@@ -1,5 +1,6 @@
 namespace REPL.Core;
 
+[REPL.Attributes.Node]
 public sealed record GeneratedFile(string Name, string Content);
 
 /// <summary>Which outputs to emit. Consumers who write their own types ask for the catalog and dispatcher only.</summary>

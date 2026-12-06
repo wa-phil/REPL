@@ -14,9 +14,15 @@ public static class ValueFormatter
             Enum e => [indent + e],
             IFormattable f when IsLeaf(value.GetType()) => [indent + f.ToString(null, CultureInfo.InvariantCulture)],
             IEnumerable items when value is not string => Items(items, indent),
+            _ when HasOwnToString(value.GetType()) => [indent + value],
             _ when IsLeaf(value.GetType()) => [indent + value],
             _ => Properties(value, indent),
         };
+
+    // A type that defines its own ToString (a graph prints as `TypeGraph(12 nodes)`) is shown that way, not dumped property by property.
+    private static bool HasOwnToString(Type type) =>
+        type.GetMethod("ToString", Type.EmptyTypes) is { } m && m.DeclaringType != typeof(object) && m.DeclaringType != typeof(ValueType) &&
+        !m.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false);
 
     private static bool IsLeaf(Type t) => t.IsPrimitive || t.IsEnum || t == typeof(decimal) || t == typeof(DateTime) || t == typeof(DateTimeOffset)
         || t == typeof(TimeSpan) || t == typeof(Guid) || t == typeof(Uri) || t == typeof(DateOnly) || t == typeof(TimeOnly);

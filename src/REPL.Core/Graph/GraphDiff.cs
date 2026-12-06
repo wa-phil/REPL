@@ -1,8 +1,10 @@
 namespace REPL.Core;
 
+[REPL.Attributes.Node]
 public enum DiffChange { Missing, Extra, Changed }
 
 /// <summary>One difference between spec and implementation, addressed by a dotted path.</summary>
+[REPL.Attributes.Node]
 public sealed record DiffEntry(DiffChange Change, string Path, string Message)
 {
     public override string ToString() => $"{Change.ToString().ToLowerInvariant()}: {Path} — {Message}";

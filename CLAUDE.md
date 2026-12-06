@@ -4,11 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Phases 1 and 2 of `docs/roadmap.md` are done (see its status tables): `REPL.slnx` at the repo root, `src/REPL.csproj`
+Phases 1–3 of `docs/roadmap.md` are done (see its status tables): `REPL.slnx` at the repo root, `src/REPL.csproj`
 (the `REPL` tool + `REPL.Core`, packed as the `REPL.SDK` NuGet package), `src/REPL.Attributes/` (the attribute
 assembly and the `IReplDispatcher` contract consumers compile against, shipped in the same package), and `test/`. All modes are
 implemented: `grammar`, `diff`, `generate`, `validate`, `inspect` (incl. flow CRUD) and `interactive` (terminal UI).
-Event loops use `Loop.Until` (LINQ), because the conventions ban loop statements in `src/`.
+Interactive is the default mode (bare `REPL` starts a session; `load` adds assemblies from the file system). Validation is an extensible
+rule set (`docs/rules.md`). Event loops use `Loop.Until` (LINQ), because the conventions ban loop statements in `src/`.
+
+**REPL validates itself.** The tool is described with its own attributes (`src/REPL.Core/Domain/`: `Workbench`, verbs on `TypeGraph` and
+`GrammaticalFile`) and the CLI modes run through those verbs. Every build of `src/REPL.csproj` runs `REPL validate` on the REPL.dll it
+just produced; if its self-description breaks a rule the build fails with "REPL failed its own validation". To rebuild the tool when its own
+rules are what is broken, bypass once with `dotnet build -p:ReplSelfValidate=false`. `spec/repl.json` is the checked-in spec of the tool;
+a test fails when it drifts from the code, and tells you how to regenerate it
+(`dotnet run --project src/REPL.csproj -- grammar --assembly src/bin/Debug/net10.0/REPL.dll --out spec/repl.json`).
 
 ## What this is
 

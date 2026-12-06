@@ -195,4 +195,15 @@ public sealed class FormTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    private sealed class Summarised { public override string ToString() => "Summary(3)"; public int Hidden { get; } = 9; }
+
+    [Fact]
+    public void Formatter_UsesAnOwnToString_ButNotARecordsSynthesizedOne()
+    {
+        Assert.Equal(new[] { "Summary(3)" }, ValueFormatter.Lines(new Summarised()));
+        Assert.Equal(new[] { "REPL : error X1: boom" }, ValueFormatter.Lines(new Violation("X1", "boom")));
+        Assert.Equal(new[] { "City: Paris", "Zip: 1" }, ValueFormatter.Lines(new Address("Paris", 1)));
+        Assert.Equal(new[] { "[0] Summary(3)" }, ValueFormatter.Lines(new[] { new Summarised() }));
+    }
 }

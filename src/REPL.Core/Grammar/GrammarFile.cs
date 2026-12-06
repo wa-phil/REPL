@@ -10,7 +10,8 @@ namespace REPL.Core;
 /// See <see cref="TypeGraphSerializer"/> for how the resulting <see cref="TypeGraph"/> is
 /// serialized — that output must be byte-identical whether built from a grammar or from reflection.
 /// </summary>
-public sealed class GrammaticalFile
+[REPL.Attributes.Node]
+public sealed partial class GrammaticalFile
 {
     [JsonPropertyName("nouns")]
     public string[] Nouns { get; set; } = [];
