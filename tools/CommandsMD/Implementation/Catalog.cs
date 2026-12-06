@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace CommandsJsonToMarkdown;
+namespace CommandsMD;
 
 public partial class Catalog
 {

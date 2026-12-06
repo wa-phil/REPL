@@ -22,10 +22,10 @@ public sealed class ToolsBuild
     }
 }
 
-/// <summary>tools/CommandsJsonToMarkdown: spec first, generated partial types, hand-written bodies, and the REPL gates over all three.</summary>
+/// <summary>tools/CommandsMD: spec first, generated partial types, hand-written bodies, and the REPL gates over all three.</summary>
 public sealed class ToolTests : IDisposable
 {
-    private const string Tool = "CommandsJsonToMarkdown";
+    private const string Tool = "CommandsMD";
     private readonly string _dir = Directory.CreateTempSubdirectory("repl-tool").FullName;
     private static readonly string Repl = Path.Combine(AppContext.BaseDirectory, "REPL.dll");
     private static readonly string ToolDir = Path.Combine(ToolsBuild.Root, Tool);
@@ -189,7 +189,7 @@ public sealed class ToolTests : IDisposable
     [Fact]
     public void VersionAndHelp_WorkWithoutInput()
     {
-        Assert.Equal("CommandsJsonToMarkdown 0.1.0.0", RunTool("--version").Out.Trim());
+        Assert.Equal("CommandsMD 0.1.0.0", RunTool("--version").Out.Trim());
         var help = RunTool("--help");
         Assert.Equal(0, help.Code);
         Assert.Contains("--input, -i <file>", help.Out);
@@ -205,7 +205,7 @@ public sealed class ToolTests : IDisposable
         var (code, output, error) = ProcessRunner.Dotnet([Repl], input);
 
         Assert.True(code == 0, output + error);
-        Assert.Contains("loaded CommandsJsonToMarkdown: 5 node(s), 2 command(s)", output);
+        Assert.Contains("loaded CommandsMD: 5 node(s), 2 command(s)", output);
         Assert.Contains("(flow: render)", output);
         Assert.Contains("# REPL(1)", output);
         Assert.Contains("## EXIT STATUS", output);

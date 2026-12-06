@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using REPL.Attributes;
 
-namespace CommandsJsonToMarkdown;
+namespace CommandsMD;
 
 [Node]
 public sealed partial record ModeDoc

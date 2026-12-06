@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CommandsJsonToMarkdown;
+namespace CommandsMD;
 
 /// <summary>Markdown escaping that keeps tables intact: pipes, angle brackets, asterisks and backticks in descriptions must not change the structure.</summary>
 public static class Markdown

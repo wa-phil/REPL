@@ -250,7 +250,7 @@ session derives suggestions and element-wise entry from it. `REPL commands` prin
 vendored Mono.Options) reflects over the live `OptionSet`, unwraps each option's handler closure to the user's lambda, reads its IL to learn which static
 field it stores to (a `List.Add` marks it repeatable), and reads the IL of each `[CliMode]` method (following calls and lambdas, but not the option handlers)
 to learn which fields the mode reads, which is exactly the options it accepts. A field's `[Encoding]` gives a value's kind. Debug and Release builds give
-identical output. `tools/CommandsJsonToMarkdown` renders it as a man page and was built spec first (`tools/README.md`); `generate --emit types,partial`
+identical output. `tools/CommandsMD` renders it as a man page and was built spec first (`tools/README.md`); `generate --emit types,partial`
 emits partial verb declarations so the compiler enforces completeness.
 
 ## 9. `REPL inspect`

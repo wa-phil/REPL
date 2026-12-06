@@ -1,5 +1,5 @@
 {
-  "program": "CommandsJsonToMarkdown",
+  "program": "CommandsMD",
   "version": "0.1.0.0",
   "summary": "Render a commands.json command-line description as a man page in markdown.",
   "description": "Reads the JSON that `REPL commands` generates by reflection over a program's Mono.Options usage, and writes a man-page-style markdown document: name, synopsis, description, one section per mode with its options, a table of every switch, exit status and examples. The output is deterministic, so it can be checked in and diffed.",
@@ -8,10 +8,10 @@
     {
       "name": "render",
       "summary": "Read a commands.json and write the markdown man page.",
-      "synopsis": "CommandsJsonToMarkdown [render] --input FILE [--output FILE]",
+      "synopsis": "CommandsMD [render] --input FILE [--output FILE]",
       "isDefault": true,
       "examples": [
-        "CommandsJsonToMarkdown --input docs/commands.json --output docs/commands.md"
+        "CommandsMD --input docs/commands.json --output docs/commands.md"
       ],
       "options": [
         "--input",
@@ -21,10 +21,10 @@
     {
       "name": "describe",
       "summary": "Print this tool's own command line as commands.json.",
-      "synopsis": "CommandsJsonToMarkdown describe",
+      "synopsis": "CommandsMD describe",
       "isDefault": false,
       "examples": [
-        "CommandsJsonToMarkdown describe"
+        "CommandsMD describe"
       ],
       "options": []
     }
@@ -99,7 +99,7 @@
     }
   ],
   "examples": [
-    "CommandsJsonToMarkdown --input docs/commands.json --output docs/commands.md",
-    "CommandsJsonToMarkdown describe > tools/CommandsJsonToMarkdown/spec/commands.json"
+    "CommandsMD --input docs/commands.json --output docs/commands.md",
+    "CommandsMD describe > tools/CommandsMD/spec/commands.json"
   ]
 }

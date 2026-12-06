@@ -5,7 +5,7 @@ Every tool lives in its own folder here, named for exactly what it does, and eve
 
 | Tool | What it does |
 |------|--------------|
-| [`CommandsJsonToMarkdown/`](CommandsJsonToMarkdown/) | Renders the `commands.json` that `REPL commands` generates (by reflection over Mono.Options usage) as a man page in markdown: `docs/commands.md`. |
+| [`CommandsMD/`](CommandsMD/) | Renders the `commands.json` that `REPL commands` generates (by reflection over Mono.Options usage) as a man page in markdown: `docs/commands.md`. |
 
 ## How a tool is built here (spec first)
 
@@ -21,5 +21,5 @@ Regenerating documentation:
 ```
 dotnet run --project src/REPL.csproj -- commands --out docs/commands.json
 dotnet build tools/tools.sln -c Release
-dotnet tools/CommandsJsonToMarkdown/bin/Release/net10.0/CommandsJsonToMarkdown.dll --input docs/commands.json --output docs/commands.md
+dotnet tools/CommandsMD/bin/Release/net10.0/CommandsMD.dll --input docs/commands.json --output docs/commands.md
 ```

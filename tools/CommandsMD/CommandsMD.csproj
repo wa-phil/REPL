@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AssemblyName>CommandsJsonToMarkdown</AssemblyName>
-    <RootNamespace>CommandsJsonToMarkdown</RootNamespace>
+    <AssemblyName>CommandsMD</AssemblyName>
+    <RootNamespace>CommandsMD</RootNamespace>
     <Version>0.1.0</Version>
   </PropertyGroup>
 

@@ -1,4 +1,4 @@
-namespace CommandsJsonToMarkdown;
+namespace CommandsMD;
 
 public sealed partial record CommandCatalog
 {

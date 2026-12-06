@@ -8,14 +8,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using REPL.Attributes;
 
-namespace CommandsJsonToMarkdown;
+namespace CommandsMD;
 
 [Node]
-[Tag("facade")]
-public partial class Catalog
+public sealed partial record ExitCodeDoc
 {
-    [Verb()]
-    [Command]
-    [FlowStart("render")]
-    public static partial CommandCatalog Load([Encoding("path(file,*.json)")] string path);
+    public int Code { get; init; } = default!;
+
+    public string Meaning { get; init; } = default!;
 }

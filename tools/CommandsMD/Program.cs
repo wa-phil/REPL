@@ -1,4 +1,4 @@
-// CommandsJsonToMarkdown — renders the commands.json that `REPL commands` generates as a man page in markdown.
+// CommandsMD — renders the commands.json that `REPL commands` generates as a man page in markdown.
 //
 // The tool was built spec-first: spec/model.json (its types and verbs) and spec/commands.json (its own command line) came before any code; Generated/
 // holds the partial declarations `REPL generate --emit types,partial` produced from the model, Implementation/ the hand-written bodies. This file only
@@ -8,7 +8,7 @@ using System.Text.Json;
 using Mono.Options;
 using Mono.Options.Describe;
 using REPL.Attributes;
-using CommandsJsonToMarkdown;
+using CommandsMD;
 using EncodingAttribute = REPL.Attributes.EncodingAttribute;
 
 class Program
@@ -28,14 +28,14 @@ class Program
 
     static string Version() => typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.1.0.0";
 
-    static CliMeta Meta() => new("CommandsJsonToMarkdown", Version(),
+    static CliMeta Meta() => new("CommandsMD", Version(),
         "Render a commands.json command-line description as a man page in markdown.",
         "Reads the JSON that `REPL commands` generates by reflection over a program's Mono.Options usage, and writes a man-page-style markdown document: "
         + "name, synopsis, description, one section per mode with its options, a table of every switch, exit status and examples. "
         + "The output is deterministic, so it can be checked in and diffed.",
         [(0, "Success."), (1, "The input is not a valid commands.json."), (2, "Usage error: an unknown option, a missing --input, or an unreadable file.")],
-        ["CommandsJsonToMarkdown --input docs/commands.json --output docs/commands.md",
-         "CommandsJsonToMarkdown describe > tools/CommandsJsonToMarkdown/spec/commands.json"]);
+        ["CommandsMD --input docs/commands.json --output docs/commands.md",
+         "CommandsMD describe > tools/CommandsMD/spec/commands.json"]);
 
     static CommandLineDescription Describe() => OptionSetDescriber.Describe(BuildOptionSet(), typeof(Program), Meta());
 
@@ -44,7 +44,7 @@ class Program
         try
         {
             var rest = BuildOptionSet().Parse(args);
-            if (showVersion) { Console.WriteLine($"CommandsJsonToMarkdown {Version()}"); return 0; }
+            if (showVersion) { Console.WriteLine($"CommandsMD {Version()}"); return 0; }
             if (showHelp || rest.FirstOrDefault() == "help") return Usage();
             return rest.FirstOrDefault() switch
             {
@@ -55,12 +55,12 @@ class Program
         }
         catch (OptionException ex) { return Fail(ex.Message); }
         catch (FileNotFoundException ex) { return Fail(ex.Message); }
-        catch (JsonException ex) { Console.Error.WriteLine($"CommandsJsonToMarkdown: {ex.Message}"); return 1; }
+        catch (JsonException ex) { Console.Error.WriteLine($"CommandsMD: {ex.Message}"); return 1; }
     }
 
     [CliMode("render", "Read a commands.json and write the markdown man page.", IsDefault = true,
-        Synopsis = "CommandsJsonToMarkdown [render] --input FILE [--output FILE]",
-        Examples = ["CommandsJsonToMarkdown --input docs/commands.json --output docs/commands.md"])]
+        Synopsis = "CommandsMD [render] --input FILE [--output FILE]",
+        Examples = ["CommandsMD --input docs/commands.json --output docs/commands.md"])]
     static int RenderCommand()
     {
         if (string.IsNullOrEmpty(input)) return Fail("--input is required.");
@@ -70,7 +70,7 @@ class Program
         return 0;
     }
 
-    [CliMode("describe", "Print this tool's own command line as commands.json.", Synopsis = "CommandsJsonToMarkdown describe", Examples = ["CommandsJsonToMarkdown describe"])]
+    [CliMode("describe", "Print this tool's own command line as commands.json.", Synopsis = "CommandsMD describe", Examples = ["CommandsMD describe"])]
     static int DescribeCommand()
     {
         Console.Write(Describe().ToJson() + "\n");
@@ -81,14 +81,14 @@ class Program
     {
         var d = Describe();
         Console.WriteLine($"{d.Meta.Program} {Version()} — {d.Meta.Summary}");
-        Console.WriteLine("Usage: CommandsJsonToMarkdown [render|describe] [options]");
+        Console.WriteLine("Usage: CommandsMD [render|describe] [options]");
         d.Options.ToList().ForEach(o => Console.WriteLine($"  {string.Join(", ", o.Switches)}{(o.TakesValue == "none" ? "" : $" <{o.ValueName}>")}  {o.Description}"));
         return 0;
     }
 
     static int Fail(string message)
     {
-        Console.Error.WriteLine($"CommandsJsonToMarkdown: {message}");
+        Console.Error.WriteLine($"CommandsMD: {message}");
         return 2;
     }
 }
