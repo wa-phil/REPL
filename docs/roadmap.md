@@ -379,3 +379,22 @@ checked against the file system (existence is the verb's business). `commands` i
 Open questions: "encodings" here means structure inside a string; if character or byte encodings (UTF-8, base64) were also meant, that is a separate
 spec. "A sequence of input types" is covered by `list`/`map` inside one string and by repeatable options; a verb taking a typed list parameter is the
 collection form that already existed.
+
+# Phase 6: CommandsMD takes an assembly
+
+Feedback: (1) `commands.md` belongs at the repository root (not `docs/`), and REPL's `commands.json` need not be persisted; (2) CommandsMD's page implies it
+only takes JSON, but it should generate `commands.json` itself by reflection; (3) given an input assembly it should produce the JSON and/or the markdown.
+
+## Design (spec first, then regenerate, then implement)
+
+- **Inputs:** `--assembly DLL` (reflect over how that program uses Mono.Options) or `--input FILE` (an existing commands.json); exactly one.
+  **Outputs:** `--json FILE` and/or `--markdown FILE`; with neither, the markdown goes to standard output. Mode names: `generate` (default), `describe` (its own JSON).
+- **Reflecting a foreign assembly.** A describable program links the shared `OptionSetDescriber` source (REPL and CommandsMD do) and has, by convention, a static
+  `BuildOptionSet()` and `Meta()` beside its `[CliMode]` methods. CommandsMD loads the target into a collectible load context (from bytes, like REPL's sessions),
+  calls the *target's own* describer through reflection, and reads the JSON back: no type identity is needed between two copies of Mono.Options.
+- **New verbs in the model:** `Catalog.Reflect(assembly)` next to `Catalog.Load(path)`, and `CommandCatalog.ToJson()` next to `RenderMarkdown()`; the flow is renamed
+  `generate`. `ToJson` must reproduce the describer's text exactly (gate: reflected JSON re-serialised equals the target's own output).
+- **Layout:** `commands.md` at the repository root is generated from `REPL.dll` directly; there is no persisted REPL `commands.json` (the tool's hand-written
+  `spec/commands.json` stays: it is a spec). Each tool's `commands.md` is generated from the tool's own assembly. Drift gates compare against fresh generation.
+- **Also from review:** Release-building fixtures share one xunit collection; the vacuous Debug-vs-Release test is replaced by compiling a toy program at both
+  optimisation levels; Esc cancels a line prompt and the retry message says how; every tool's value-taking options must declare an encoding.
