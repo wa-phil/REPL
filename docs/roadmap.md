@@ -240,3 +240,27 @@ itself; (4) validations should be extensible generically.
 | 15 | Multi-assembly workspace, file-system menu, `load/unload/assemblies/rules` | two assemblies in one session; menu navigation by scripted keys and by numbered choices; ambiguity across assemblies |
 | 16 | Interactive as the default mode | no-arg and `--assembly`-only start sessions; usage via `help`; existing CLI contracts unchanged |
 | 17 | Self-hosting facade, self-spec, self-validate build step, ToString printing | the three self-hosting gates above, plus a rule that breaks REPL's own build when its self-description drifts |
+
+## Amendments after review (these supersede the decisions above where they differ)
+
+- **Loading.** The default load context cannot hold two assemblies with one simple name and cannot unload. Each program gets its own
+  *collectible* `AssemblyLoadContext` that resolves its own dependencies from `deps.json` and shares `REPL.Attributes` with the tool
+  (so dispatcher types stay assignable). Gates: reload after rebuild, two same-named assemblies side by side, REPL's own `REPL.dll`.
+- **Plugins are consumable.** Rule authors compile against the tool's own assembly shipped in the package (`tools/net10.0/REPL.dll`),
+  referenced via `-p:ReplPlugin=true` in the package's `.targets` (no extra `lib/` pollution for ordinary consumers). Gate: a rule project
+  that references only `REPL.SDK` from the local feed, and a consumer that sets `ReplRules` and fails with the plugin's code.
+- **Generic means custom annotations too.** New `[Tag("name")]` becomes the graph annotation `tag:name`; the code generator round-trips it
+  and JSON rules (`require-annotation`) can key on it.
+- **Rule hygiene.** Each rule is isolated (a throwing rule becomes REPL0900, not REPL0999); codes `REPL0000`–`REPL0999` are reserved for
+  built-ins and duplicates are rejected; a rule reporting an undeclared code is REPL0901; an unknown `--disable` code is an error;
+  disabled codes are printed on every run. `RuleContext.Assembly` is inspection-only under `validate`.
+- **Self-hosting has teeth.** The real types are annotated (graph model, flows, results) and the CLI modes run *through* the annotated
+  verbs (`Workbench`), so REPL validates code that actually executes. Negative gate: a mutated `spec/repl.json` must fail with REPL0100.
+  Bootstrap safety: the self-validation build step has an opt-out (`-p:ReplSelfValidate=false`, named in its error text and CLAUDE.md);
+  spec drift is checked in a test, never in the build. State attributes only where a verb needs them.
+- **Default mode.** Bare `REPL` plus another mode's options (a forgotten mode word) exits 2 instead of starting a silent session;
+  `--help` prints usage. Pty gate: bare `REPL`, `load`, navigate the file menu, run a command.
+- **File-menu fixtures.** Reference assemblies under `obj/**/ref`, a native dll, a dll without `[Node]` types, an unreadable directory,
+  the file-system root.
+- **Not supported (documented):** cross-assembly flows and state; `ToString()` printing changes output for consumer types that override
+  it; plugins execute code during the build.
