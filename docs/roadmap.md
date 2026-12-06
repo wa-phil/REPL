@@ -254,8 +254,9 @@ itself; (4) validations should be extensible generically.
 - **Rule hygiene.** Each rule is isolated (a throwing rule becomes REPL0900, not REPL0999); codes `REPL0000`–`REPL0999` are reserved for
   built-ins and duplicates are rejected; a rule reporting an undeclared code is REPL0901; an unknown `--disable` code is an error;
   disabled codes are printed on every run. `RuleContext.Assembly` is inspection-only under `validate`.
-- **Self-hosting has teeth.** The real types are annotated (graph model, flows, results) and the CLI modes run *through* the annotated
-  verbs (`Workbench`), so REPL validates code that actually executes. Negative gate: a mutated `spec/repl.json` must fail with REPL0100.
+- **Self-hosting has teeth.** The pipeline types are annotated (`TypeGraph`, `GrammaticalFile`, results; not the rest of the graph model) and
+  `grammar`, `diff`, `generate`, `validate` and the `inspect` report run *through* the annotated verbs (`Workbench`), so REPL validates code that
+  actually executes; flow editing, `--list-rules` and the session do not. Negative gate: a mutated `spec/repl.json` must fail with REPL0100.
   Bootstrap safety: the self-validation build step has an opt-out (`-p:ReplSelfValidate=false`, named in its error text and CLAUDE.md);
   spec drift is checked in a test, never in the build. State attributes only where a verb needs them.
 - **Default mode.** Bare `REPL` plus another mode's options (a forgotten mode word) exits 2 instead of starting a silent session;
@@ -276,6 +277,15 @@ Steps 14–17 are done. Evidence and the things the gates found:
 | 16 Default mode | bare `REPL`, `--assembly`-only, stray options exit 2, `--help`; real pty gate: bare `REPL`, `load`, descend, load, run a command |
 | 17 Self-hosting | annotated real types; CLI modes run through the verbs; build-time self-validation with named opt-out (verified both ways); `spec/repl.json`; self-diff; mutated spec fails REPL0100; REPL (piped) reflects and validates another assembly using its own commands |
 
-Not supported / limits: cross-assembly flows and state; rule plugins run code in the validating process; `ToString()` printing changes output
+Also fixed after the final review: `cd`/`load` take paths with spaces and `~`; Ctrl-C is a key only while waiting for input (a running verb is
+interrupted by it, proven on a pty); the inspector reads the subject from bytes (rebuilding it while inspected cannot crash the tool); a clean
+clone builds and passes (`DOTNET_HOST_PATH` is used for the tool calls); the self-description gained a `build` flow with an interstitial node,
+a singleton and a regex constraint.
+
+Not supported / limits: rules need `--assembly` (running them on a grammar alone is a small extension); grammar and graph-build errors (REPL0000,
+REPL0400) are not rules and cannot be disabled; a plugin's own package dependencies are not resolved; `--rules plugin.dll` from a REPL-in-REPL
+session fails as a "different copy of REPL.dll"; byte-loaded assemblies have an empty `Assembly.Location` and native dependencies do not resolve;
+`load`, `unload`, `assemblies`, `rules`, `cd`, `pwd` shadow bare verbs of those names (`type verb` still reaches the verb); bare `REPL` starts a
+session instead of printing usage (`--help` prints it); cross-assembly flows and state; rule plugins run code in the validating process; `ToString()` printing changes output
 for consumer types that define one; spec drift is a test, not a build error (so the tool can always be rebuilt); a plugin must be compiled
 against the same REPL.SDK version it runs under; Windows is untested.

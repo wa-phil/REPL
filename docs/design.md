@@ -228,9 +228,11 @@ included); arguments are collected by forms and menus, never typed inline. Built
 
 REPL is a REPL project: `Workbench` (`Reflect`, `LoadGrammar`) and verbs on `TypeGraph` (`Validate`, `Diff`, `ExtractGrammar`, `Inspect`) and
 `GrammaticalFile` (`ToGraph`, `Generate`) form real flows (`check`, `diff`, `extract`, `author`), with `Violation`, `DiffEntry`, `DiffChange`,
-`GeneratedFile` and `CheckOptions` as records/enums. The CLI modes call these verbs, `REPL interactive --assembly REPL.dll` exposes them as
-commands, every build validates the fresh REPL.dll, and `spec/repl.json` is its checked-in spec (self-diff and a mutated-spec REPL0100 test
-guard it). Values whose type defines its own `ToString()` print through it (`TypeGraph(12 nodes)`).
+`GeneratedFile` and `CheckOptions` as records/enums. The `grammar`, `diff`, `generate`, `validate` and `inspect` report modes call these verbs (flow editing, `--list-rules` and the session itself use their
+own code, and the graph model types other than `TypeGraph` are not nodes), `REPL interactive --assembly REPL.dll` exposes them as commands, every build validates the fresh REPL.dll, and `spec/repl.json` is its checked-in spec (self-diff and a mutated-spec REPL0100 test
+guard it). The self-description exercises the commands rule (REPL0001), flows with a real interstitial node (`build`: LoadGrammar, GrammaticalFile,
+ToGraph, TypeGraph, Validate), state (a singleton) and forms (a regex on `CheckOptions.Disable`); it has no flow-context state or semantic validators.
+Values whose type defines its own `ToString()` print through it (`TypeGraph(12 nodes)`).
 
 ## 9. `REPL inspect`
 

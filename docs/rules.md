@@ -45,3 +45,7 @@ prints the catalog.
 | REPL0200-0204 | state: singleton and context together; flow not named; unknown flow; context not a record; mutable context |
 | REPL0300-0303 | forms: invalid regex; regex on a non-string; validator not found; wrong validator signature |
 | REPL0900 / 0901 / 0902 | a rule threw; a rule reported an undeclared code; bad rule configuration |
+| REPL0000 / REPL0400 / REPL0500 / REPL0999 | not rules, so they cannot be disabled: invalid grammar; the implementation cannot be represented as a graph; a flow edit failed; an unexpected tool error |
+
+Limits: rules run over an assembly (`--assembly`), not a grammar alone; a plugin's own package dependencies are not resolved (put them beside it);
+a plugin must be compiled against the REPL.SDK it runs under, and cannot be loaded from a REPL-in-REPL session (that loads a second copy of `REPL.dll`).

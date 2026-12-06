@@ -12,7 +12,8 @@ Interactive is the default mode (bare `REPL` starts a session; `load` adds assem
 rule set (`docs/rules.md`). Event loops use `Loop.Until` (LINQ), because the conventions ban loop statements in `src/`.
 
 **REPL validates itself.** The tool is described with its own attributes (`src/REPL.Core/Domain/`: `Workbench`, verbs on `TypeGraph` and
-`GrammaticalFile`) and the CLI modes run through those verbs. Every build of `src/REPL.csproj` runs `REPL validate` on the REPL.dll it
+`GrammaticalFile`, plus the result records) and the `grammar`, `diff`, `generate`, `validate` and `inspect` report run through those verbs
+(flow editing, `--list-rules` and the session itself do not; the graph model types other than `TypeGraph` are not nodes). Every build of `src/REPL.csproj` runs `REPL validate` on the REPL.dll it
 just produced; if its self-description breaks a rule the build fails with "REPL failed its own validation". To rebuild the tool when its own
 rules are what is broken, bypass once with `dotnet build -p:ReplSelfValidate=false`. `spec/repl.json` is the checked-in spec of the tool;
 a test fails when it drifts from the code, and tells you how to regenerate it

@@ -1,5 +1,6 @@
 ﻿// REPL SDK — single multi-mode executable. Modes: interactive (the default), grammar, diff, generate, validate, inspect.
-// Every mode runs through the annotated verbs of Workbench / TypeGraph / GrammaticalFile (the tool's own self-description).
+// grammar, diff, generate, validate and the inspect report run through the annotated verbs of Workbench / TypeGraph / GrammaticalFile (the
+// tool's own self-description); flow editing, --list-rules and the interactive session itself use their own code.
 //
 // All command-line parsing is delegated to the vendored Mono.Options library
 // (MonoOptions/Mono.Options.cs at the repo root): the first leftover (non-option) argument
