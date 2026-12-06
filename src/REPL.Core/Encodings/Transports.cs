@@ -10,9 +10,9 @@ public enum Charset { Utf8, Utf16, Utf16Be, Ascii, Latin1 }
 /// <summary>The bytes-to-text layer of the encoding language: transports (base64, base64url, hex, percent) and strict charsets.</summary>
 public static class Transports
 {
-    private static readonly Regex Base64Shape = new(@"^[A-Za-z0-9+/]*={0,2}$", RegexOptions.Compiled);
-    private static readonly Regex Base64UrlShape = new(@"^[A-Za-z0-9_-]*$", RegexOptions.Compiled);
-    private static readonly Regex HexShape = new(@"^([0-9A-Fa-f]{2})*$", RegexOptions.Compiled);
+    private static readonly Regex Base64Shape = new(@"^[A-Za-z0-9+/]*={0,2}\z", RegexOptions.Compiled);
+    private static readonly Regex Base64UrlShape = new(@"^[A-Za-z0-9_-]*\z", RegexOptions.Compiled);
+    private static readonly Regex HexShape = new(@"^([0-9A-Fa-f]{2})*\z", RegexOptions.Compiled);
     private static readonly Regex PercentToken = new(@"%[0-9A-Fa-f]{2}|[^%]", RegexOptions.Compiled);
 
     public static string Name(Transport t) => t switch { Transport.Base64 => "base64", Transport.Base64Url => "base64url", Transport.Hex => "hex", _ => "percent" };

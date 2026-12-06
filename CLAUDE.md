@@ -15,7 +15,7 @@ rule set (`docs/rules.md`). Event loops use `Loop.Until` (LINQ), because the con
 `GrammaticalFile`, plus the result records) and the `grammar`, `diff`, `generate`, `validate` and `inspect` report run through those verbs
 (flow editing, `--list-rules` and the session itself do not; the graph model types other than `TypeGraph` are not nodes). Every build of `src/REPL.csproj` runs `REPL validate` on the REPL.dll it
 just produced; if its self-description breaks a rule the build fails with "REPL failed its own validation". To rebuild the tool when its own
-rules are what is broken, bypass once with `dotnet build -p:ReplSelfValidate=false`. The build step also applies `spec/repl.rules.json` (project rules: path-like inputs must declare a `[Suggest]` source).
+rules are what is broken, bypass once with `dotnet build -p:ReplSelfValidate=false`. The policy rules (string inputs declare `[Encoding]`, path-like names are encoded as paths, async verbs take a `CancellationToken`; REPL0306–0309, REPL0600) are built into REPL (`src/REPL.Core/Validation/policy.rules.json`, embedded) and apply to everything built with it; `--disable CODE` opts out.
 Every string input declares what it encodes with `[Encoding]` (`docs/encodings.md`); tools live under `tools/`, each in an explicitly named folder, all
 built from the single `tools/tools.sln` (`tools/README.md`: spec first, generated partial types, hand-written bodies). Build the tools with `dotnet build tools/tools.sln -c Release`. `commands.md` at the repo root is generated
 from `REPL.dll` by `tools/CommandsMD` (it reflects over Mono.Options usage; REPL's commands.json is not persisted), and each tool folder has its own

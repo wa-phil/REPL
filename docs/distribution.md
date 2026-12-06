@@ -44,6 +44,12 @@ fine for an experiment and bad for something you want to keep upgrading. The fix
 Mostly packaging and process, not redesign: a `pack` script and CI job that publishes to the chosen feed; `PackAsTool` (or a second package) if you want the tool installable on its own; the template
 pack; the generator version stamp and the stale-code rule; `schemaVersion` plus a migration step. The engine/app separation already exists in the folder layout.
 
+## Known gaps in option A today (found by reading, not yet by a spike)
+
+The spec-first tool workflow is not reachable from `REPL.SDK` alone: `tools/CommandsMD` links `MonoOptions/*.cs` by relative path and is not in the package, and `generate` means running the DLL from
+the package's `tools/` folder. A consumer can use the validator today; a consumer who wants the tool workflow needs the describer shipped (as a source package or a library) and a `dotnet tool` entry point.
+Treat that as part of A's cost, and confirm with a spike (build a copy of CommandsMD outside this repo against only a packed feed) before committing to it.
+
 ## Questions for the owner
 
 1. **Which path?** A (package on a private feed) plus the template pack, as recommended; or C (source dependency), or D (fork) only.

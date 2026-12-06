@@ -96,12 +96,13 @@ public sealed class AsyncTests : IDisposable
     }
 
     [Fact]
-    public void ACancelledVerb_IsReportedAsCancelled_NotAsAnError()
+    public void ACancellationThatIsNotTheSessions_IsAnError_NotACosmeticCancelled()
     {
-        var text = Run("worker giveup\n");
+        var text = Run("worker giveup\nworker plain\n");
 
-        Assert.Contains("cancelled", text);
-        Assert.DoesNotContain("error:", text);
+        Assert.Contains("error: TaskCanceledException", text);
+        Assert.DoesNotContain("repl> cancelled", text);
+        Assert.Contains("7", text);
     }
 
     // ---- the pieces ----
@@ -124,14 +125,25 @@ public sealed class AsyncTests : IDisposable
         await Task.CompletedTask;
     }
 
+    [Theory]
+    [InlineData("hex", "abcd\n")]
+    [InlineData("base64", "Zm9v\n")]
+    [InlineData("base64url", "Zm9v\n")]
+    public void ATrailingNewline_IsRejectedNotThrown(string spec, string text) =>
+        Assert.Single(Encodings.Validate(EncodingSpec.Parse(spec), text));
+
     [Fact]
-    public void AwaitingARunningTask_ObeysTheToken()
+    public void ATaskThatIgnoresItsCancelledToken_IsStillWaitedFor_NeverAbandoned()
     {
         using var cts = new CancellationTokenSource();
-        var running = Task.Delay(60_000);
-        cts.CancelAfter(100);
+        cts.Cancel();
+        var finished = false;
+        var stubborn = Task.Run(() => { Thread.Sleep(300); finished = true; return 5; });
 
-        Assert.ThrowsAny<OperationCanceledException>(() => AsyncResults.Await(running, _ => { }, cts.Token));
+        var outcome = AsyncResults.Await(stubborn, _ => { }, cts.Token);
+
+        Assert.True(finished);
+        Assert.Equal(5, outcome.Value);
     }
 
     [Fact]
@@ -158,7 +170,7 @@ public sealed class AsyncTests : IDisposable
         Assert.Equal("Task<string>", worker.Verbs.Single(v => v.Name == "Fetch").ReturnType);
         Assert.Equal("IAsyncEnumerable<int>", worker.Verbs.Single(v => v.Name == "Stream").ReturnType);
         Assert.Equal("Work(IProgress<string>,CancellationToken)", worker.Verbs.Single(v => v.Name == "Work").Signature);
-        Assert.Empty(RuleEngine.Run(graph));
+        Assert.Empty(RuleEngine.Run(graph, disabled: BuiltInRules.PolicyCodes));
     }
 
     [Fact]
@@ -190,13 +202,13 @@ public sealed class AsyncTests : IDisposable
           { "name": "Sync", "on": "W", "outputs": [ { "name": "r", "type": "int", "returns": true } ] } ] }
         """));
 
-        var messages = RuleSet.Default.With(JsonRules.Parse(rule).ToArray()).Run(new RuleContext(graph, graph, null)).Select(v => v.Message).ToArray();
+        var messages = RuleSet.Default.With(JsonRules.Parse(rule).ToArray()).Run(new RuleContext(graph, graph, null)).Where(v => v.Code == "ORG900").Select(v => v.Message).ToArray();
 
         Assert.Equal(new[] { "W.NoToken(): returns Task<int> but takes no CancellationToken", "W.Stream(): returns IAsyncEnumerable<int> but takes no CancellationToken" }, messages);
         Assert.Contains("\"returnsMatch\" is not a valid", Assert.Throws<RuleConfigurationException>(() => JsonRules.Parse("""{ "rules": [ { "id": "a", "code": "A1", "kind": "require-param", "returnsMatch": "(", "paramType": "X" } ] }""")).Errors.Single());
     }
 
     [Fact]
-    public void REPLsOwnRules_IncludeTheAsyncCancellationPolicy() =>
-        Assert.Contains(RuleSet.Default.With(JsonRules.Parse(File.ReadAllText(Path.Combine(ConsumerBuildFixture.RepoRoot, "spec", "repl.rules.json"))).ToArray()).Rules, r => r.Id == "self.async-cancellation");
+    public void TheAsyncCancellationPolicy_IsBuiltIn() =>
+        Assert.Contains(RuleSet.Default.Rules, r => r.Id == "async-cancellation");
 }

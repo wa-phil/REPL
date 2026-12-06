@@ -44,7 +44,7 @@ public sealed class RoundTripTests : IDisposable
     {
         var reflected = TestCompiler.Reflect(TestCompiler.Compile(_dir, name + "R", source));
 
-        Assert.Empty(RuleEngine.Run(reflected).Select(v => v.ToString()));
+        Assert.Empty(RuleEngine.Run(reflected, disabled: BuiltInRules.PolicyCodes).Select(v => v.ToString()));
     }
 
     [Theory]

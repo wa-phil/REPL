@@ -17,7 +17,7 @@ public abstract record EncodedValue
 /// <summary>The codec for <see cref="EncodingSpec"/>: decode, encode (with explicit escaping) and validate.</summary>
 public static class Encodings
 {
-    private static readonly Regex CodeShape = new(@"^[A-Za-z][A-Za-z0-9]*$", RegexOptions.Compiled);
+    private static readonly Regex CodeShape = new(@"^[A-Za-z][A-Za-z0-9]*\z", RegexOptions.Compiled);
 
     public static EncodedValue Decode(EncodingSpec spec, string text) => spec switch
     {

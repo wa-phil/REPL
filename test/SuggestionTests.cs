@@ -7,7 +7,6 @@ namespace REPL.Tests;
 public sealed class SuggestionTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("repl-suggest").FullName;
-    private static readonly string Rules = Path.Combine(ConsumerBuildFixture.RepoRoot, "spec", "repl.rules.json");
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
@@ -234,11 +233,11 @@ public sealed class SuggestionTests : IDisposable
         var bad = Subject("using REPL.Attributes; namespace S; [Node] public sealed class T { [Verb] public string Load(string path, string label, int count) => path; }");
         var good = Subject("using REPL.Attributes; namespace S; [Node] public sealed class T { [Verb] public string Load([Encoding(\"path(file)\")] string path, [Encoding(\"text\")] string label, int count) => path; }");
 
-        var failing = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", bad, "--rules", Rules]);
-        var passing = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", good, "--rules", Rules]);
+        var failing = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", bad]);
+        var passing = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", good]);
 
         Assert.Equal(1, failing.Code);
-        Assert.Contains("SELF001: T.Load(string,string,int) 'path': a string input must say what it encodes", failing.Err);
+        Assert.Contains("REPL0306: T.Load(string,string,int) 'path': a string input must say what it encodes", failing.Err);
         Assert.Contains("'label'", failing.Err);
         Assert.DoesNotContain("'count'", failing.Err);
         Assert.Equal(0, passing.Code);
@@ -249,10 +248,10 @@ public sealed class SuggestionTests : IDisposable
     {
         var subject = Subject("using REPL.Attributes; namespace S; [Node, Tag(\"input\")] public sealed record In(string Path); [Node] public sealed record Out(string Path);");
 
-        var result = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", subject, "--rules", Rules]);
+        var result = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", subject]);
 
         Assert.Equal(1, result.Code);
-        Assert.Contains("SELF002: In.Path", result.Err);
+        Assert.Contains("REPL0307: In.Path", result.Err);
         Assert.DoesNotContain("Out.Path", result.Err);
     }
 
@@ -275,14 +274,14 @@ public sealed class SuggestionTests : IDisposable
     public void ThePathRule_RequiresAPathEncoding_NotJustAnyEncoding()
     {
         string Run(string annotation, string name = "path") => ProcessRunner.Dotnet(
-            [Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--rules", Rules, "--assembly",
+            [Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly",
              Subject($"using REPL.Attributes; namespace P; [Node] public sealed class T {{ [Verb] public string Load({annotation} string {name}) => {name}; }}")]).Err;
 
-        Assert.Contains("SELF003: T.Load(string) 'path'", Run("[Encoding(\"text\")]"));
+        Assert.Contains("REPL0308: T.Load(string) 'path'", Run("[Encoding(\"text\")]"));
         Assert.Contains("requires annotation 'encoding:path=path(*' or 'encoding:path=list(path(*'", Run("[Encoding(\"text\")]"));
-        Assert.DoesNotContain("SELF003", Run("[Encoding(\"path(file)\")]"));
-        Assert.DoesNotContain("SELF003", Run("[Encoding(\"list(path(assembly))\")]"));
-        Assert.DoesNotContain("SELF003", Run("[Encoding(\"text\")]", "label"));
+        Assert.DoesNotContain("REPL0308", Run("[Encoding(\"path(file)\")]"));
+        Assert.DoesNotContain("REPL0308", Run("[Encoding(\"list(path(assembly))\")]"));
+        Assert.DoesNotContain("REPL0308", Run("[Encoding(\"text\")]", "label"));
     }
 
     [Fact]
@@ -290,11 +289,11 @@ public sealed class SuggestionTests : IDisposable
     {
         var subject = Subject("using REPL.Attributes; namespace P; [Node, Tag(\"input\")] public sealed record In([property: Encoding(\"text\")] string Spec, [property: Encoding(\"path(file)\")] string Rules);");
 
-        var result = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--rules", Rules, "--assembly", subject]);
+        var result = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", subject]);
 
         Assert.Equal(1, result.Code);
-        Assert.Contains("SELF004: In.Spec", result.Err);
-        Assert.DoesNotContain("SELF004: In.Rules", result.Err);
+        Assert.Contains("REPL0309: In.Spec", result.Err);
+        Assert.DoesNotContain("REPL0309: In.Rules", result.Err);
     }
 
     [Fact]

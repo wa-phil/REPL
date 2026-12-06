@@ -31,14 +31,14 @@ awaits it), and the reflection dispatcher does the same.
 
 ## A rule for it
 
-Whether async verbs *should* take a token is a project policy, so it is a rule you opt into, not a built-in. The `require-param` template expresses it:
+The policy is written with the `require-param` template:
 
 ```json
 { "id": "async-cancellation", "code": "ORG900", "kind": "require-param",
   "returnsMatch": "^(Task|ValueTask|IAsyncEnumerable)\\b", "paramType": "CancellationToken" }
 ```
 
-REPL applies this to itself as `SELF005` (`spec/repl.rules.json`).
+This policy is **built into REPL** as `REPL0600` (so it applies to everything built with REPL; `--disable REPL0600` opts out).
 
 ## Not covered
 

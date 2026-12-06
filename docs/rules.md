@@ -20,7 +20,7 @@ prints the catalog.
    fields); a trailing `*` matches a prefix (`tag:*`). For `params` and `fields`, `nameMatches` (regex) and `type` (e.g. `"string"`) narrow the
    selection, and `{name}` in `require`/`when` is the input's own name. Messages default to `{where}: {detail}`.
 
-   Example, which REPL applies to itself (`spec/repl.rules.json`): *every string input must declare what it encodes*
+   Example; REPL ships its own policy rules this way (`src/REPL.Core/Validation/policy.rules.json`, embedded and built in as REPL0306–0309 and REPL0600): *every string input must declare what it encodes*
    (`"select": "params", "type": "string", "require": "encoding:{name}=*"`, see [encodings.md](encodings.md)). It is structural, so it cannot miss an input
    by name; the record version is scoped to records tagged `[Tag("input")]`, because a record field alone cannot be told from an output. (The
    first version of this rule matched names like `path`, and its first run flagged an *output* field; `nameMatches` is still available for rules that

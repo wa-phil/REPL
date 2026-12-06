@@ -137,7 +137,7 @@ public sealed class RuleExtensionTests : IDisposable
 
         Assert.Equal(0, code);
         Assert.Contains("disabled ORG100", output);
-        Assert.Contains("5 rules, no violations", output);
+        Assert.Contains("10 rules, no violations", output);
     }
 
     [Fact]

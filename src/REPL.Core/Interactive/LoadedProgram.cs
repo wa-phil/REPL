@@ -65,16 +65,15 @@ public sealed class LoadedProgram : IDisposable
         using var cancellation = new CancellationTokenSource();
         var args = ReadArguments(method, entry.Verb, cancellation.Token);
         if (args is null) { Say("cancelled"); return false; }
-        // Ctrl-C asks a verb that takes a CancellationToken to stop; a verb without one keeps the default (Ctrl-C ends the process).
         using var interrupt = method.GetParameters().Any(p => p.ParameterType == typeof(CancellationToken)) ? new InterruptScope(cancellation, Say) : null;
         try
         {
             var result = Dispatcher.Invoke(entry.Node.Name, entry.Verb.Signature, target, args);
-            var outcome = AsyncResults.Await(result.Value, item => ValueFormatter.Lines(item, "  ").ToList().ForEach(Say), cancellation.Token);
+            var outcome = AsyncResults.Await(result.Value, item => { ValueFormatter.Lines(item, "  ").ToList().ForEach(Say); State.Observe(item); }, cancellation.Token);
             Report(method, outcome, result.Outs);
             return true;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             Say("cancelled");
             return false;

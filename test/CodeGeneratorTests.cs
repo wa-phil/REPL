@@ -55,7 +55,7 @@ public sealed class CodeGeneratorTests : IDisposable
         var (dll, _) = Compile(CodeGenerator.Generate(grammar, ns), ns);
         using var inspector = AssemblyInspector.Open(dll, [TestCompiler.AttributesDll]);
 
-        var violations = RuleEngine.Run(ReflectionGraphBuilder.Build(inspector.Assembly, ns), GrammarGraphBuilder.Build(grammar), inspector.Assembly);
+        var violations = RuleEngine.Run(ReflectionGraphBuilder.Build(inspector.Assembly, ns), GrammarGraphBuilder.Build(grammar), inspector.Assembly, disabled: BuiltInRules.PolicyCodes);
 
         Assert.Empty(violations.Select(v => v.ToString()));
     }

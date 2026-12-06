@@ -112,10 +112,9 @@ public sealed class ToolTests : IDisposable
     public void TheBuiltTool_DiffsCleanAgainstItsSpec_AndPassesREPLsRules()
     {
         var model = Path.Combine(ToolDir, "spec", "model.json");
-        var rules = Path.Combine(ConsumerBuildFixture.RepoRoot, "spec", "repl.rules.json");
 
         var diff = ProcessRunner.Dotnet([Repl, "diff", "--grammar", model, "--assembly", ToolsBuild.Dll(Tool)]);
-        var validate = ProcessRunner.Dotnet([Repl, "validate", "--assembly", ToolsBuild.Dll(Tool), "--grammar", model, "--rules", rules]);
+        var validate = ProcessRunner.Dotnet([Repl, "validate", "--assembly", ToolsBuild.Dll(Tool), "--grammar", model]);
 
         Assert.True(diff.Code == 0, diff.Err + diff.Out);
         Assert.True(validate.Code == 0, validate.Err + validate.Out);

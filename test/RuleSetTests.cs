@@ -17,10 +17,10 @@ public sealed class RuleSetTests
     private static RuleContext Context => new(Graph, Graph, null);
 
     [Fact]
-    public void Default_ListsTheFourBuiltIns_WithEveryDocumentedCode()
+    public void Default_ListsTheBuiltIns_WithEveryDocumentedCode()
     {
-        Assert.Equal(new[] { "commands", "flows", "state", "forms" }, RuleSet.Default.Rules.Select(r => r.Id));
-        Assert.Equal(new[] { "REPL0001", "REPL0002", "REPL0100", "REPL0101", "REPL0102", "REPL0200", "REPL0201", "REPL0202", "REPL0203", "REPL0204", "REPL0300", "REPL0301", "REPL0302", "REPL0303", "REPL0304", "REPL0305" }, RuleSet.Default.Codes);
+        Assert.Equal(new[] { "commands", "flows", "state", "forms", "string-params", "string-fields", "path-params", "path-fields", "async-cancellation" }, RuleSet.Default.Rules.Select(r => r.Id));
+        Assert.Equal(new[] { "REPL0001", "REPL0002", "REPL0100", "REPL0101", "REPL0102", "REPL0200", "REPL0201", "REPL0202", "REPL0203", "REPL0204", "REPL0300", "REPL0301", "REPL0302", "REPL0303", "REPL0304", "REPL0305", "REPL0306", "REPL0307", "REPL0308", "REPL0309", "REPL0600" }, RuleSet.Default.Codes);
     }
 
     [Fact]
@@ -28,8 +28,8 @@ public sealed class RuleSetTests
     {
         var set = RuleSet.Default.With(new TestRule("t", ["X001"], c => [new Violation("X001", $"{c.Actual.Nodes.Count} node(s)")]));
 
-        Assert.Equal(new[] { "REPL : error X001: 1 node(s)" }, set.Run(Context).Select(v => v.ToString()));
-        Assert.Equal(5, set.Rules.Count);
+        Assert.Equal(new[] { "REPL : error X001: 1 node(s)" }, set.Run(Context).Where(v => v.Code == "X001").Select(v => v.ToString()));
+        Assert.Equal(10, set.Rules.Count);
     }
 
     [Theory]

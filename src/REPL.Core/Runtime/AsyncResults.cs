@@ -12,19 +12,20 @@ public static class AsyncResults
 
     private static readonly MethodInfo StreamMethod = typeof(AsyncResults).GetMethod(nameof(Stream), BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    /// <exception cref="OperationCanceledException">The token was cancelled while waiting.</exception>
+    /// <param name="ct">Cancels an async sequence between items. A task is always waited on to its end: abandoning it would leave work running behind the prompt.</param>
+    /// <exception cref="OperationCanceledException">The awaited work itself was cancelled.</exception>
     public static Outcome Await(object? value, Action<object?> onItem, CancellationToken ct) => value switch
     {
         null => new Outcome(null, false),
-        Task task => new Outcome(Result(task, ct), false),
+        Task task => new Outcome(Result(task), false),
         _ when IsValueTask(value.GetType()) => Await(value.GetType().GetMethod("AsTask", Type.EmptyTypes)!.Invoke(value, null), onItem, ct),
         _ when AsyncSequenceItem(value.GetType()) is { } item => Streamed(value, item, onItem, ct),
         _ => new Outcome(value, false),
     };
 
-    private static object? Result(Task task, CancellationToken ct)
+    private static object? Result(Task task)
     {
-        task.WaitAsync(ct).GetAwaiter().GetResult();
+        task.GetAwaiter().GetResult();
         var result = task.GetType().IsGenericType ? task.GetType().GetProperty("Result")!.GetValue(task) : null;
         return result?.GetType().Name == "VoidTaskResult" ? null : result;
     }

@@ -19,13 +19,13 @@ public sealed class SelfHostingTests : IDisposable
         var (code, output, error) = Cli("validate", "--assembly", Repl, "--grammar", Spec);
 
         Assert.True(code == 0, output + error);
-        Assert.Contains("8 nodes, 4 rules, no violations", output);
+        Assert.Contains("8 nodes, 9 rules, no violations", output);
     }
 
     [Fact]
     public void REPL_AlsoPassesItsOwnProjectRules_TheSameFileTheBuildStepUses()
     {
-        var (code, output, error) = Cli("validate", "--assembly", Repl, "--grammar", Spec, "--rules", Path.Combine(ConsumerBuildFixture.RepoRoot, "spec", "repl.rules.json"));
+        var (code, output, error) = Cli("validate", "--assembly", Repl, "--grammar", Spec);
 
         Assert.True(code == 0, output + error);
         Assert.Contains("8 nodes, 9 rules, no violations", output);

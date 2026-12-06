@@ -1,8 +1,8 @@
 {
   "rules": [
     {
-      "id": "self.string-params",
-      "code": "SELF001",
+      "id": "string-params",
+      "code": "REPL0306",
       "kind": "require-annotation",
       "select": "params",
       "type": "string",
@@ -11,8 +11,8 @@
       "message": "{where}: a string input must say what it encodes; add [Encoding(\"text\")], [Encoding(\"path(file,*.json)\")], [Encoding(\"list(code)\")] ... ({detail})"
     },
     {
-      "id": "self.string-fields",
-      "code": "SELF002",
+      "id": "string-fields",
+      "code": "REPL0307",
       "kind": "require-annotation",
       "select": "fields",
       "nodeKind": "record",
@@ -23,8 +23,8 @@
       "message": "{where}: a string field of an input record must say what it encodes; add [property: Encoding(...)] to it ({detail})"
     },
     {
-      "id": "self.path-params",
-      "code": "SELF003",
+      "id": "path-params",
+      "code": "REPL0308",
       "kind": "require-annotation",
       "select": "params",
       "type": "string",
@@ -37,8 +37,8 @@
       "message": "{where}: this input is named like a path, so it must be encoded as one; use [Encoding(\"path(file)\")], [Encoding(\"path(assembly)\")] or [Encoding(\"list(path(...))\")] ({detail})"
     },
     {
-      "id": "self.path-fields",
-      "code": "SELF004",
+      "id": "path-fields",
+      "code": "REPL0309",
       "kind": "require-annotation",
       "select": "fields",
       "nodeKind": "record",
@@ -53,8 +53,8 @@
       "message": "{where}: this field is named like a path, so it must be encoded as one ({detail})"
     },
     {
-      "id": "self.async-cancellation",
-      "code": "SELF005",
+      "id": "async-cancellation",
+      "code": "REPL0600",
       "kind": "require-param",
       "returnsMatch": "^(Task|ValueTask|IAsyncEnumerable)\\b",
       "paramType": "CancellationToken",
