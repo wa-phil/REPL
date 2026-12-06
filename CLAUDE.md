@@ -4,10 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Steps 0–6 of `docs/roadmap.md` are done (see its status table): `REPL.slnx` at the repo root, `src/REPL.csproj`
+Phases 1 and 2 of `docs/roadmap.md` are done (see its status tables): `REPL.slnx` at the repo root, `src/REPL.csproj`
 (the `REPL` tool + `REPL.Core`, packed as the `REPL.SDK` NuGet package), `src/REPL.Attributes/` (the attribute
-assembly consumers compile against, shipped in the same package), and `test/`. Modes `grammar`, `diff`,
-`generate`, `validate` and `inspect` are implemented; `interactive` (terminal UI) is deferred and still a stub.
+assembly and the `IReplDispatcher` contract consumers compile against, shipped in the same package), and `test/`. All modes are
+implemented: `grammar`, `diff`, `generate`, `validate`, `inspect` (incl. flow CRUD) and `interactive` (terminal UI).
+Event loops use `Loop.Until` (LINQ), because the conventions ban loop statements in `src/`.
 
 ## What this is
 

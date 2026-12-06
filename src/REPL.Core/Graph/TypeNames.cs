@@ -35,6 +35,15 @@ public static class TypeNames
         "DateTime", "DateTimeOffset", "TimeSpan", "DateOnly", "TimeOnly", "Guid", "CancellationToken",
     };
 
+    private static readonly IReadOnlySet<string> ValueKeywords = BuiltIns.Except(["string", "object"]).ToHashSet();
+
+    /// <summary>
+    /// The type with reference-type nullability annotations removed: `string?` and `List&lt;int&gt;?` lose the `?`, while
+    /// `int?` (a different C# type) keeps it. Verb signatures use this so annotations never change a verb's identity.
+    /// </summary>
+    public static string Identity(string typeName) =>
+        Regex.Replace(typeName, @"([A-Za-z_]\w*|[>\]])\?", m => ValueKeywords.Contains(m.Groups[1].Value) || LibraryValueTypes.Contains(m.Groups[1].Value) ? m.Value : m.Groups[1].Value);
+
     /// <summary>Removes insignificant whitespace so equal types compare equal (<c>Dictionary&lt;string, int&gt;</c>).</summary>
     public static string Normalize(string typeName) => Regex.Replace(typeName, @"\s+", "");
 

@@ -10,5 +10,10 @@ All tests for the REPL SDK. One xUnit project.
 | `ValidatorTests.cs` | Golden-text pass/fail fixtures for every validator. |
 | `CodeGeneratorTests.cs` | The oracle: grammar → generate → Roslyn compile → reflect → equal, over `samples/`. |
 | `ConsumerBuildTests.cs` | Packs `REPL.SDK` and builds `samples/Consumer` from a local feed; a violation must fail the build. |
+| `MenuTests.cs`, `LineEditorTests.cs`, `FormTests.cs`, `SessionTests.cs` | The terminal UI on a scripted terminal: menus, editing, history, completion, forms, full sessions. |
+| `InteractiveCliTests.cs` | `REPL interactive` as a process: piped stdin, history persistence, and a real pseudo-terminal (python `pty`; reported skipped when unavailable). |
+| `DispatcherTests.cs` | Generated and reflection dispatchers on real code, plus `StateStore`. |
+| `FlowEditorTests.cs` | Flow CRUD: byte-exact add/remove across file layouts, errors, CLI. |
+| `NullableTests.cs`, `NullabilityProbeTests.cs` | Nullable-reference annotations, signature identity, runtime-vs-MetadataLoadContext parity. |
 | `CliTests.cs`, `SpecDiffTests.cs`, `Reflection*Tests.cs`, `Grammar*Tests.cs`, `TypeNamesTests.cs` | CLI exit codes, spec diff, reflection, grammar validation and builders. |
 | `TypeGraphSerializerTests.cs` | The M1 contract: a hand-built graph round-trips through the canonical serializer equal, graph output is deterministic across source ordering, and the grammar file parses and round-trips. |

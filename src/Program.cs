@@ -24,6 +24,7 @@ class Program
     static string? references;
     static readonly List<string> fromEndpoints = new();
     static readonly List<string> toEndpoints = new();
+    static bool ignoreNullability;
     static string? emit;
     static string? historyFile;
 
@@ -196,7 +197,7 @@ class Program
             ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
             return 1;
         }
-        var entries = GraphDiff.Compare(specGraph, implementation);
+        var entries = GraphDiff.Compare(specGraph, implementation, ignoreNullability);
         entries.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
         Console.WriteLine(entries.Count == 0
             ? "REPL diff: implementation matches spec."
@@ -276,6 +277,7 @@ class Program
             { "references|r=", "Semicolon-separated extra dependency assemblies (with --assembly).", v => references = v },
             { "from=", "With `inspect flow add|update`: a flow head, `Type` or `Type.Verb` (repeatable).", v => fromEndpoints.Add(v) },
             { "to=", "With `inspect flow add|update`: a flow tail, `Type` or `Type.Verb` (repeatable).", v => toEndpoints.Add(v) },
+            { "ignore-nullability", "With diff: compare as if reference-type nullability annotations did not exist.", v => ignoreNullability = v != null },
             { "emit=", "With generate: comma-separated parts to emit: types, catalog, dispatcher (default all).", v => emit = v },
             { "history=", "With interactive: file that persists command history.", v => historyFile = v },
             { "namespace|n=", "Only include [Node] types in this namespace (with --assembly).", v => ns = v },

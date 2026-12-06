@@ -17,7 +17,7 @@ public sealed class RuntimeModel(Assembly assembly, TypeGraph graph)
             .FirstOrDefault(m => !m.IsSpecialName && Signature(m) == signature);
 
     public static string Signature(MethodInfo method) =>
-        $"{method.Name}({string.Join(",", method.GetParameters().Select(p => (p.IsOut ? "out " : "") + TypeNames.NameOf(p.ParameterType)))})";
+        $"{method.Name}({string.Join(",", method.GetParameters().Select(p => (p.IsOut ? "out " : "") + TypeNames.Identity(TypeNames.NameOf(p.ParameterType))))})";
 
     private IEnumerable<Type> Types()
     {

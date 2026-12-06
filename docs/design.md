@@ -49,6 +49,7 @@ REPL/
 | Mode | Purpose |
 |------|---------|
 | `REPL grammar`  | `--grammar g.json --out graph.json`: grammar → type graph. `--assembly a.dll --out spec.json`: extract the grammar from an implementation (reflection → grammar). |
+| `REPL diff`     | (add `--ignore-nullability` to compare as if reference-type nullability annotations did not exist) |
 | `REPL diff`     | `--grammar spec.json --assembly a.dll`: structured spec-vs-implementation diff in both directions; exits non-zero on drift. |
 | `REPL generate` | Generate compilable C# from a grammar/type graph. |
 | `REPL validate` | Read a project's compiled assembly via reflection, build the graph, and enforce rules. Exits non-zero (build error) on violation. |
@@ -179,24 +180,45 @@ order) so the printer formats them identically to the README's contract.
 flow's shortest head→tail path; every type and method on it must exist in the reflected implementation.
 Violations print as `REPL : error CODE: message` so MSBuild's `Exec` turns each into a build error.
 
+### 7.2 Type strings and nullability
+
+Type strings are canonical (`TypeNames`): C# keywords, `T[]`, `G<A,B>` without spaces, and `?` for both `Nullable<T>` (`int?`) and
+annotated reference types (`string?`, `List<string?>?`, `Dictionary<string,List<int>?>?`), the latter read from compiler metadata with
+`NullabilityInfoContext`. Oblivious code and non-null code are both written without `?`. A verb's **signature ignores reference-type
+nullability** (`Login(Credentials)` is `Login(Credentials?)`), so annotations never change a verb's identity; `int?` stays distinct.
+Consequences: annotated code diffs against an unannotated spec (use `diff --ignore-nullability`), and overloads that differ only by
+a nullable enum are rejected as colliding. `[Node]` structs are rejected.
+
 ## 8. `REPL interactive` (runtime)
 
-Loads the graph (from a graph artifact or the assembly) and drives the interactive experience:
+`REPL interactive --assembly a.dll [--namespace ns] [--history file]` loads the assembly **for execution** (`RuntimeLoader`: dependencies
+resolved from its `deps.json`), builds the graph from it, and runs a session. Commands are `type verb` or a bare `verb` (any case, aliases
+included); arguments are collected by forms and menus, never typed inline. Built-ins: `help types flows flow state history menu quit`.
 
-- presents commands from the graph,
-- **menus** over sum types/enums/values lists (type-filtered, backspace to remove,
-  cursor up/down selection with color inversion, Enter = choose, ESC = cancel, optional
-  space-bar preview action, scroll-overflow indicators, `# available (# filtered)` counts,
-  row truncation with `…`),
-- **forms** for record input with field-typed constraints,
-- **history** via up/down,
-- **tab completion** over nouns/verbs/types/commands,
-- **state** (singletons + flow context) and **flow** introspection/CRUD (§9).
+- **Terminal.** Pure state machines (`MenuModel`, `LineEditor`, `History`, `Completer`, `FormRunner`) driven by key events through
+  `ITerminal`; rendering is a pure function using relative ANSI moves only. `ConsoleTerminal` uses `Console.ReadKey(intercept: true)`;
+  when stdin or stdout is redirected, `PlainPrompter` gives numbered choices and plain lines. Menus: typing filters, Backspace widens,
+  Up/Down wrap, Enter accepts, Esc cancels, Space toggles (flags) or raises the optional action, `↑/↓ N more` markers, `N available (M filtered)`,
+  rows truncated with `...`, selection inverted.
+- **Forms** from runtime types plus graph metadata: bool/enum menus (flags enums multi-select), parsed scalars (anything with `TryParse`),
+  regex and semantic validators (re-prompt on failure), nested records, lists, blank means none for `string?` and `T?`.
+- **Dispatch.** `IReplDispatcher` (in `REPL.Attributes`). `generate` emits a compiled `ReplDispatcher` (a switch over `Type.Signature`);
+  `--emit dispatcher` emits only that, for hand-written types. Without one the session uses `ReflectionDispatcher`. A dispatcher type
+  from a different copy of REPL.Attributes is an error, not a silent fallback.
+- **State.** `[StateSingleton]` types are created once; flow-context records are keyed by (flow, type) and replaced by the newest value;
+  other types remember their latest value. Starting a flow (`[FlowStart]` verb) or running a verb that is on exactly one flow's path
+  activates that flow; `flow <name>` selects one explicitly.
 
 ## 9. `REPL inspect`
 
-Non-interactive introspection and CRUD of flows and the graph. Reads a graph artifact or
-assembly and reports flows, paths, and graph structure in a machine- or human-readable form.
+Non-interactive introspection and flow CRUD.
+
+- `inspect --grammar|--graph|--assembly` prints nodes, verbs and flow paths. `inspect flows` lists flows; `inspect flow show NAME` shows
+  heads, tails, paths and what each path needs (with `--assembly` also what is still unimplemented).
+- `inspect flow add NAME --from X --to Y`, `flow update NAME [--from ..] [--to ..]`, `flow remove NAME` edit the **grammar file** (or `--out`).
+  Endpoints are `Type`, `Type.Verb` or `Type.Verb(sig)` and may repeat. Edits splice only the `flow-start:`/`flow-tail:` annotations into the
+  file's own text (`JsonText`), so formatting is preserved and add-then-remove restores the file byte for byte. Adding a flow reports its
+  path or warns that none exists; removing one notes any `state:flow:NAME` annotations that still name it.
 
 ## 10. Build integration (post-compilation task)
 

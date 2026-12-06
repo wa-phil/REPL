@@ -51,5 +51,5 @@ public static class FormValidator
     private static bool IsValidator(MethodInfo method, string fieldType) =>
         method.ReturnType.FullName == "System.Boolean" &&
         method.GetParameters() is [var only] &&
-        TypeNames.NameOf(only.ParameterType) == fieldType;
+        TypeNames.Identity(TypeNames.NameOf(only.ParameterType)) == TypeNames.Identity(fieldType);
 }

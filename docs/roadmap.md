@@ -177,6 +177,21 @@ annotations. Same discipline as phase 1: one commit per step, each with a verifi
   with `NullabilityInfoContext` (verified against `MetadataLoadContext` first). The grammar's "reject `T?`" rule is dropped;
   oblivious and non-null are both written without `?`.
 
+## Status (phase 2)
+
+All of steps 7–13 are done; the table below records what was built and the evidence. Changes from the plan, found by the
+advisor review and by the gates themselves: `generate --emit` can emit the dispatcher alone (real consumers write their own types);
+flow context is keyed by (flow, type) so flows never leak into each other; flags enums are modelled as `None = 0` plus consecutive
+single bits and anything else is rejected; flow edits splice the original text (byte-exact add/remove) instead of re-serializing;
+`MetadataLoadContext` and runtime `NullabilityInfoContext` agree for reference types but not for `Nullable<T>`, so value nullables
+are named from the type; `[Node]` structs are rejected; the inspector always falls back to the tool's own `REPL.Attributes`.
+
+Known limits: a nullable enum (`Color?`) is signature-identical to `Color` (overloads that differ only in that are rejected
+at build time); a file that already contains an empty `"annotations": {}`/`[]` loses it when the last flow annotation is removed
+(semantically identical); Windows console behaviour is untested; the pseudo-terminal test needs Unix and python3 (it reports
+"skipped", never silently passes, when they are missing); piped sessions echo prompts but not input; a long input line that wraps the
+terminal redraws only its last row.
+
 ## Steps and gates
 
 | Step | Deliverable | Gate |

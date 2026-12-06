@@ -33,7 +33,7 @@ public sealed class GrammarVerb
 
     /// <summary>The graph signature of this verb: name plus ordered, normalised parameter types (outs prefixed <c>out</c>).</summary>
     public string Signature() =>
-        $"{Name}({string.Join(",", OrderedParameters().Select(x => (x.IsOut ? "out " : "") + TypeNames.Normalize(x.Param.Type)))})";
+        $"{Name}({string.Join(",", OrderedParameters().Select(x => (x.IsOut ? "out " : "") + TypeNames.Identity(TypeNames.Normalize(x.Param.Type))))})";
 
     /// <summary>Input parameters flowing into the verb.</summary>
     [JsonPropertyName("inputs")]

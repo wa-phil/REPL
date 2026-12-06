@@ -16,11 +16,16 @@ public static class ReflectionGraphBuilder
     public static TypeGraph Build(Assembly assembly, string? includeNamespace = null)
     {
         var types = SafeGetTypes(assembly).Where(t => IsNode(t, includeNamespace)).ToArray();
-        var errors = Collisions(types).Concat(types.SelectMany(OrphanFlowMethods)).Concat(types.SelectMany(FlagsErrors)).ToArray();
+        var errors = Collisions(types).Concat(types.SelectMany(OrphanFlowMethods)).Concat(types.SelectMany(FlagsErrors)).Concat(types.SelectMany(StructAndOverloadErrors)).ToArray();
         if (errors.Length > 0) throw new GraphBuildException(errors);
         var subject = assembly.GetName().Name;
         return types.Aggregate(new TypeGraphBuilder(), (b, t) => AddType(b, t, subject)).Build();
     }
+
+    private static IEnumerable<string> StructAndOverloadErrors(Type type) =>
+        (type.IsValueType && !type.IsEnum ? [$"{type.Name}: a [Node] must be a class, record or enum, not a struct"] : Array.Empty<string>())
+            .Concat(Verbs(type).GroupBy(RuntimeModel.Signature).Where(g => g.Count() > 1)
+                .Select(g => $"{type.Name}.{g.Key}: overloads collide once reference-type nullability is ignored"));
 
     private static bool IsFlags(Type type) => type.IsEnum && type.GetCustomAttributesData().Any(a => a.AttributeType.FullName == "System.FlagsAttribute");
 
@@ -93,7 +98,7 @@ public static class ReflectionGraphBuilder
         var attrs = property.GetCustomAttributesData();
         return new TypeGraphField(
             property.Name,
-            TypeNames.NameOf(property.PropertyType),
+            NullableNames.OfProperty(property),
             Named(attrs, "RegexConstraint").Select(a => (string?)a.ConstructorArguments[0].Value).FirstOrDefault(),
             Named(attrs, "SemanticValidation")
                 .Select(a => $"{TypeNames.NameOf((Type)a.ConstructorArguments[0].Value!)}.{a.ConstructorArguments[1].Value}")
@@ -120,9 +125,9 @@ public static class ReflectionGraphBuilder
             method.Name,
             method.GetParameters().Select(p => new TypeGraphParam(
                 p.Name ?? "",
-                TypeNames.NameOf(p.ParameterType),
+                NullableNames.OfParameter(p),
                 p.IsOut ? TypeGraphRole.Out : TypeGraphRole.Input)),
-            method.ReturnType.FullName == "System.Void" ? null : TypeNames.NameOf(method.ReturnType),
+            method.ReturnType.FullName == "System.Void" ? null : NullableNames.OfReturn(method),
             Named(attrs, "Verb").SelectMany(StringArgs),
             Annotations(attrs).Concat(method.IsStatic ? ["static"] : []));
     }

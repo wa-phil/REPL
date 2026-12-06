@@ -28,7 +28,7 @@ public sealed class TypeGraphVerb : IEquatable<TypeGraphVerb>
 
     /// <summary>Overload-distinguishing signature: name plus ordered parameter types.</summary>
     public string Signature =>
-        $"{Name}({string.Join(",", Params.Select(p => (p.Role == TypeGraphRole.Out ? "out " : "") + p.Type))})";
+        $"{Name}({string.Join(",", Params.Select(p => (p.Role == TypeGraphRole.Out ? "out " : "") + TypeNames.Identity(p.Type)))})";
 
     public bool Equals(TypeGraphVerb? other) =>
         other is not null &&

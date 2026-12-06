@@ -1,0 +1,18 @@
+{
+  "nouns": ["Notes"],
+  "enums": [ { "name": "Color", "values": ["Red", "Blue"] } ],
+  "records": [ { "name": "Entry", "fields": [
+    { "name": "Title", "type": "string" },
+    { "name": "Subtitle", "type": "string?" },
+    { "name": "Tags", "type": "List<string?>" },
+    { "name": "Matrix", "type": "int[]?" },
+    { "name": "Tint", "type": "Color?" },
+    { "name": "Count", "type": "int?" },
+    { "name": "Parent", "type": "Entry?" } ] } ],
+  "verbs": [
+    { "name": "Find", "on": "Notes",
+      "inputs": [ { "name": "text", "type": "string?" }, { "name": "entry", "type": "Entry?" } ],
+      "outputs": [ { "name": "result", "type": "Entry?", "returns": true }, { "name": "why", "type": "string?", "out": true } ] },
+    { "name": "Group", "on": "Notes", "outputs": [ { "name": "result", "type": "Dictionary<string, List<int>?>?", "returns": true } ] }
+  ]
+}

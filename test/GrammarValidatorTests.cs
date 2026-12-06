@@ -42,9 +42,13 @@ public sealed class GrammarValidatorTests
     [InlineData("int[]?")]
     [InlineData("List<string?>")]
     [InlineData("Token?")]
-    public void NullableReferenceTypes_AreRejected(string type) =>
-        Assert.Contains(Errors($$"""{ "records": [ { "name": "Token", "fields": [] }, { "name": "R", "fields": [ { "name": "F", "type": "{{type}}" } ] } ] }"""),
-            e => e.Contains("nullable reference types are not part of the graph"));
+    public void NullableReferenceTypes_AreAccepted(string type) =>
+        Assert.Empty(Errors($$"""{ "records": [ { "name": "Token", "fields": [] }, { "name": "R", "fields": [ { "name": "F", "type": "{{type}}" } ] } ] }"""));
+
+    [Fact]
+    public void OverloadsDifferingOnlyInReferenceNullability_AreTheSameVerb() =>
+        Assert.Contains(Errors("""{ "nouns": ["A"], "records": [ { "name": "T", "fields": [] } ], "verbs": [ { "name": "V", "on": "A", "inputs": [ { "name": "x", "type": "T" } ] }, { "name": "V", "on": "A", "inputs": [ { "name": "x", "type": "T?" } ] } ] }"""),
+            e => e.Contains("declared more than once"));
 
     [Theory]
     [InlineData("int?")]

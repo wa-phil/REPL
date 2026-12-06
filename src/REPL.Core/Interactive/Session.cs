@@ -145,7 +145,7 @@ public sealed class Session
         Activate(entry);
         var target = method.IsStatic ? null : State.Resolve(method.DeclaringType!);
         if (!method.IsStatic && target is null) { _prompter.Print($"no {entry.Node.Name} to run this on yet; run a command that produces one"); return; }
-        var args = ReadArguments(method);
+        var args = ReadArguments(method, entry.Verb);
         if (args is null) { _prompter.Print("cancelled"); return; }
         var result = _dispatcher.Invoke(entry.Node.Name, entry.Verb.Signature, target, args);
         Report(entry, method, Awaited(result.Value), result.Outs);
@@ -164,13 +164,16 @@ public sealed class Session
         }
     }
 
-    private object?[]? ReadArguments(MethodInfo method)
+    private object?[]? ReadArguments(MethodInfo method, TypeGraphVerb verb)
     {
         var inputs = method.GetParameters().Where(p => !p.IsOut).ToArray();
-        var read = inputs.Aggregate((Values: new List<object?>(), Ok: true), (acc, p) =>
+        var declared = verb.Params.Where(p => p.Role == TypeGraphRole.Input).Select(p => p.Type).ToArray();
+        var read = inputs.Select((p, i) => (p, i)).Aggregate((Values: new List<object?>(), Ok: true), (acc, x) =>
         {
+            var p = x.p;
             if (!acc.Ok) return acc;
-            var value = IsNounArgument(p.ParameterType) ? NounArgument(p) : _forms.Read(p.ParameterType, p.Name ?? "value");
+            var optional = x.i < declared.Length && declared[x.i].EndsWith('?') && !p.ParameterType.IsValueType;
+            var value = IsNounArgument(p.ParameterType) ? NounArgument(p) : _forms.Read(p.ParameterType, p.Name ?? "value", null, optional);
             if (value.Ok) acc.Values.Add(value.Value);
             return (acc.Values, value.Ok);
         });

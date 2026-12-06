@@ -14,8 +14,10 @@ public sealed record DiffEntry(DiffChange Change, string Path, string Message)
 /// </summary>
 public static class GraphDiff
 {
-    public static IReadOnlyList<DiffEntry> Compare(TypeGraph spec, TypeGraph impl)
+    /// <param name="ignoreNullability">Compare as if no reference-type nullability annotations existed (for specs written before they did).</param>
+    public static IReadOnlyList<DiffEntry> Compare(TypeGraph spec, TypeGraph impl, bool ignoreNullability = false)
     {
+        if (ignoreNullability) return Compare(WithoutNullability(spec), WithoutNullability(impl));
         var specNames = spec.Nodes.Select(n => n.Name).ToHashSet();
         var implNames = impl.Nodes.Select(n => n.Name).ToHashSet();
         var missing = spec.Nodes.Where(n => !implNames.Contains(n.Name))
@@ -100,10 +102,25 @@ public static class GraphDiff
             .Concat(implLeft.Where(v => !pairedImpl.Contains(v)).Select(v => new DiffEntry(DiffChange.Extra, $"{s.Name}.{v.Signature}", "verb not in spec")));
     }
 
+    private static TypeGraph WithoutNullability(TypeGraph graph)
+    {
+        var nodes = graph.Nodes.Aggregate(new TypeGraphBuilder(), (b, n) =>
+        {
+            var withNode = n.Annotations.Aggregate(b.AddNode(n.Name, n.Kind), (acc, a) => acc.AddAnnotation(n.Name, a));
+            var withFields = n.Fields.Aggregate(withNode, (acc, f) => acc.AddField(n.Name, f with { Type = TypeNames.Identity(f.Type) }));
+            var withValues = n.Values.Aggregate(withFields, (acc, v) => acc.AddValue(n.Name, v));
+            return n.Verbs.Aggregate(withValues, (acc, v) => acc.AddVerb(n.Name,
+                new TypeGraphVerb(v.Name, v.Params.Select(p => p with { Type = TypeNames.Identity(p.Type) }), v.ReturnType is null ? null : TypeNames.Identity(v.ReturnType), v.Aliases, v.Annotations)));
+        });
+        return graph.Externals.Aggregate(nodes, (b, e) => b.AddExternal(e)).Build();
+    }
+
     private static string? VerbChange(TypeGraphVerb s, TypeGraphVerb i)
     {
         var diffs = new[]
         {
+            s.Signature != i.Signature || s.Params.Select(p => p.Type).SequenceEqual(i.Params.Select(p => p.Type)) ? null
+                : $"parameter types: spec ({string.Join(",", s.Params.Select(p => p.Type))}), implementation ({string.Join(",", i.Params.Select(p => p.Type))})",
             s.ReturnType == i.ReturnType ? null : $"return: spec {s.ReturnType ?? "void"}, implementation {i.ReturnType ?? "void"}",
             s.Params.Select(p => p.Name).SequenceEqual(i.Params.Select(p => p.Name)) ? null
                 : $"parameter names: spec ({string.Join(",", s.Params.Select(p => p.Name))}), implementation ({string.Join(",", i.Params.Select(p => p.Name))})",

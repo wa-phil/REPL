@@ -26,11 +26,12 @@ public sealed record FormContext(TypeGraph Graph, Assembly Assembly)
 /// </summary>
 public sealed class FormRunner(IPrompter prompter, FormContext context)
 {
-    public FormResult Read(Type type, string label, TypeGraphField? field = null) =>
-        Nullable.GetUnderlyingType(type) is not null ? ReadScalar(type, label, field)
+    /// <param name="optional">The type was declared nullable (`string?`): a blank answer means none.</param>
+    public FormResult Read(Type type, string label, TypeGraphField? field = null, bool optional = false) =>
+        Nullable.GetUnderlyingType(type) is not null ? ReadScalar(type, label, field, optional)
         : type == typeof(bool) ? ReadChoice(type, label, ["True", "False"], false)
         : type.IsEnum ? ReadChoice(type, label, Enum.GetNames(type), type.IsDefined(typeof(FlagsAttribute), false))
-        : IsScalar(type) ? ReadScalar(type, label, field)
+        : IsScalar(type) ? ReadScalar(type, label, field, optional || field is { Type: var t } && t.EndsWith('?') && !type.IsValueType)
         : ElementType(type) is { } element ? ReadCollection(type, element, label)
         : context.Graph.NodeByName(type.Name) is { Kind: TypeGraphKind.Record } node ? ReadRecord(type, node, label)
         : Unsupported(type);
@@ -61,13 +62,14 @@ public sealed class FormRunner(IPrompter prompter, FormContext context)
 
     private sealed record Attempt(FormResult? Result);
 
-    private FormResult ReadScalar(Type type, string label, TypeGraphField? field) =>
-        Loop.Until(new Attempt(null), _ => TryOnce(type, label, field), a => a.Result is not null).Result!;
+    private FormResult ReadScalar(Type type, string label, TypeGraphField? field, bool optional) =>
+        Loop.Until(new Attempt(null), _ => TryOnce(type, label, field, optional), a => a.Result is not null).Result!;
 
-    private Attempt TryOnce(Type type, string label, TypeGraphField? field)
+    private Attempt TryOnce(Type type, string label, TypeGraphField? field, bool optional)
     {
-        var line = prompter.Line($"{label} ({TypeNames.NameOf(type)}): ");
+        var line = prompter.Line($"{label} ({TypeNames.NameOf(type)}{(optional ? "?" : "")}): ");
         if (line is null) return new Attempt(FormResult.Cancelled);
+        if (optional && line.Length == 0 && !type.IsValueType) return new Attempt(new FormResult(true, null));
         return Problem(type, line, field, out var value) is { } problem ? Retry(problem) : new Attempt(new FormResult(true, value));
     }
 

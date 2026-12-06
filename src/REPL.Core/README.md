@@ -7,6 +7,8 @@ vendored `Mono.Options` namespace.
 |------------------|---------|
 | [Graph/](Graph/) | The canonical type graph: `TypeGraph`, `TypeGraphNode`, `TypeGraphEdge`, `TypeGraphRole`, the `TypeGraphBuilder`, `TypeGraphVerb`/`Field`/`Param`, `TypeNames`, `ReflectionGraphBuilder`, `AssemblyInspector` (MetadataLoadContext), `GraphDiff`, `InspectReport`, and the deterministic `TypeGraphSerializer`. |
 | [Validation/](Validation/) | Rule engine and validators (commands, flows, state, forms), `FlowAnalysis`, `Violation`. |
+| [Interactive/](Interactive/) | The terminal UI as pure state machines: `MenuModel`, `LineEditor`, `History`, `Completer`, `FormRunner`, `Session`, prompters. |
+| [Runtime/](Runtime/) | Execution support: `RuntimeLoader`, `RuntimeModel`, `ReflectionDispatcher`, `StateStore`, value parsing/formatting. |
 | [Generation/](Generation/) | `CodeGenerator`: compilable, attribute-annotated C# from a grammar. |
 | [Grammar/](Grammar/) | The grammar JSON schema as POCOs — `GrammaticalFile`, `GrammarVerb`, `GrammarParameter`, `GrammarRecord`, `GrammarField`, `GrammarEnum` — plus `GrammarValidator`, `GrammarGraphBuilder` and the reverse `GrammarFromGraphBuilder`. |
 
