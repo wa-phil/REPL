@@ -1,0 +1,105 @@
+{
+  "program": "CommandsJsonToMarkdown",
+  "version": "0.1.0.0",
+  "summary": "Render a commands.json command-line description as a man page in markdown.",
+  "description": "Reads the JSON that `REPL commands` generates by reflection over a program's Mono.Options usage, and writes a man-page-style markdown document: name, synopsis, description, one section per mode with its options, a table of every switch, exit status and examples. The output is deterministic, so it can be checked in and diffed.",
+  "defaultMode": "render",
+  "modes": [
+    {
+      "name": "render",
+      "summary": "Read a commands.json and write the markdown man page.",
+      "synopsis": "CommandsJsonToMarkdown [render] --input FILE [--output FILE]",
+      "isDefault": true,
+      "examples": [
+        "CommandsJsonToMarkdown --input docs/commands.json --output docs/commands.md"
+      ],
+      "options": [
+        "--input",
+        "--output"
+      ]
+    },
+    {
+      "name": "describe",
+      "summary": "Print this tool's own command line as commands.json.",
+      "synopsis": "CommandsJsonToMarkdown describe",
+      "isDefault": false,
+      "examples": [
+        "CommandsJsonToMarkdown describe"
+      ],
+      "options": []
+    }
+  ],
+  "options": [
+    {
+      "switches": [
+        "--version",
+        "-v"
+      ],
+      "takesValue": "none",
+      "valueName": null,
+      "encoding": null,
+      "description": "Print the version and exit.",
+      "modes": [],
+      "repeatableIn": []
+    },
+    {
+      "switches": [
+        "--help",
+        "-h",
+        "-?"
+      ],
+      "takesValue": "none",
+      "valueName": null,
+      "encoding": null,
+      "description": "Print usage and exit.",
+      "modes": [],
+      "repeatableIn": []
+    },
+    {
+      "switches": [
+        "--input",
+        "-i"
+      ],
+      "takesValue": "required",
+      "valueName": "file",
+      "encoding": "path(file,*.json)",
+      "description": "The commands.json to read, as written by `REPL commands`.",
+      "modes": [
+        "render"
+      ],
+      "repeatableIn": []
+    },
+    {
+      "switches": [
+        "--output",
+        "-o"
+      ],
+      "takesValue": "required",
+      "valueName": "file",
+      "encoding": "path(file)",
+      "description": "Where to write the markdown; standard output when omitted.",
+      "modes": [
+        "render"
+      ],
+      "repeatableIn": []
+    }
+  ],
+  "exitCodes": [
+    {
+      "code": 0,
+      "meaning": "Success."
+    },
+    {
+      "code": 1,
+      "meaning": "The input is not a valid commands.json."
+    },
+    {
+      "code": 2,
+      "meaning": "Usage error: an unknown option, a missing --input, or an unreadable file."
+    }
+  ],
+  "examples": [
+    "CommandsJsonToMarkdown --input docs/commands.json --output docs/commands.md",
+    "CommandsJsonToMarkdown describe > tools/CommandsJsonToMarkdown/spec/commands.json"
+  ]
+}

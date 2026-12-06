@@ -1,0 +1,45 @@
+{
+  "nouns": ["Catalog"],
+  "records": [
+    { "name": "OptionDoc", "fields": [
+      { "name": "Switches", "type": "List<string>" },
+      { "name": "TakesValue", "type": "string" },
+      { "name": "ValueName", "type": "string?" },
+      { "name": "Encoding", "type": "string?" },
+      { "name": "Description", "type": "string" },
+      { "name": "Modes", "type": "List<string>" },
+      { "name": "RepeatableIn", "type": "List<string>" } ] },
+    { "name": "ModeDoc", "fields": [
+      { "name": "Name", "type": "string" },
+      { "name": "Summary", "type": "string" },
+      { "name": "Synopsis", "type": "string" },
+      { "name": "IsDefault", "type": "bool" },
+      { "name": "Examples", "type": "List<string>" },
+      { "name": "Options", "type": "List<string>" } ] },
+    { "name": "ExitCodeDoc", "fields": [
+      { "name": "Code", "type": "int" },
+      { "name": "Meaning", "type": "string" } ] },
+    { "name": "CommandCatalog", "fields": [
+      { "name": "Program", "type": "string" },
+      { "name": "Version", "type": "string" },
+      { "name": "Summary", "type": "string" },
+      { "name": "Description", "type": "string" },
+      { "name": "DefaultMode", "type": "string?" },
+      { "name": "Modes", "type": "List<ModeDoc>" },
+      { "name": "Options", "type": "List<OptionDoc>" },
+      { "name": "ExitCodes", "type": "List<ExitCodeDoc>" },
+      { "name": "Examples", "type": "List<string>" } ] }
+  ],
+  "annotations": {
+    "Catalog": ["tag:facade"]
+  },
+  "verbs": [
+    { "name": "Load", "on": "Catalog",
+      "annotations": ["command", "static", "flow-start:render", "encoding:path=path(file,*.json)"],
+      "inputs": [ { "name": "path", "type": "string" } ],
+      "outputs": [ { "name": "result", "type": "CommandCatalog", "returns": true } ] },
+    { "name": "RenderMarkdown", "on": "CommandCatalog",
+      "annotations": ["command", "flow-tail:render"],
+      "outputs": [ { "name": "result", "type": "string", "returns": true } ] }
+  ]
+}
