@@ -289,3 +289,20 @@ session fails as a "different copy of REPL.dll"; byte-loaded assemblies have an 
 session instead of printing usage (`--help` prints it); cross-assembly flows and state; rule plugins run code in the validating process; `ToString()` printing changes output
 for consumer types that define one; spec drift is a test, not a build error (so the tool can always be rebuilt); a plugin must be compiled
 against the same REPL.SDK version it runs under; Windows is untested.
+
+# Phase 4: wiring session state into parameters
+
+Feedback: `Workbench Reflect` asked for an assembly path although assemblies were loaded (blank input then failed with "assembly not found:"), so
+session state was not wired to the parameters that need it. And: could a rule have caught that?
+
+## Design
+
+- **Suggestions.** `[Suggest("param", "source")]` on a verb declares where a parameter's values come from. It becomes the verb annotation
+  `suggest:param=source` (so it survives reflection, grammars, diffs and code generation like any annotation). Sources the session provides:
+  `assemblies` (paths of the loaded assemblies) and `files:<glob>` (matching files in the working directory). A parameter with a source is
+  entered by choosing from the suggestions, with "(other...)" to type a value; with a single suggestion that is the obvious choice.
+- **A rule that catches the gap.** A built-in rule cannot know that a string is a path, but a project can say so: the `require-annotation`
+  template gains `select: "params"` with `nameMatches` and `{param}` in `require`, so "a parameter named like a path/file/assembly must declare
+  a source" is a JSON rule, not code. REPL applies its own (`spec/repl.rules.json`) during its self-validation, so the original omission now fails
+  the tool's own build. Gate: remove a `[Suggest]` and the build fails with that rule's code.
+- **Blank is not an assembly.** `Workbench.Reflect`/`LoadGrammar` reject blank paths with a message that says what to do.
