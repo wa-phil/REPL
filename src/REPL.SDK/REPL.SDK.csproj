@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The REPL.SDK package: a packaging project with no code of its own. It builds the REPL tool and CommandsMD (so the package always carries
+    this commit's binaries) and ships them with the attribute assembly, the build integration and the bundled Mono.Options sources.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>REPL.SDK</PackageId>
+    <Description>REPL SDK: typed grammar, type graph, build-time rule enforcement, the REPL and CommandsMD tools, and the bundled Mono.Options.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\REPL.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\REPL.Attributes\REPL.Attributes.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\tools\CommandsMD\CommandsMD.csproj" ReferenceOutputAssembly="false" />
+    <Compile Include="Package.cs" />
+    <None Include="..\build\REPL.SDK.targets" Pack="true" PackagePath="build" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\AGENTS.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE.txt" Pack="true" PackagePath="\" />
+    <None Include="..\..\MonoOptions\Mono.Options.cs;..\..\MonoOptions\OptionSetDescriber.cs" Pack="true" PackagePath="src\MonoOptions\" />
+  </ItemGroup>
+
+  <Target Name="IncludeToolsInPackage" BeforeTargets="_GetPackageFiles">
+    <PropertyGroup>
+      <_Repl>$(MSBuildThisFileDirectory)..\bin\$(Configuration)\net10.0\</_Repl>
+      <_Md>$(MSBuildThisFileDirectory)..\..\tools\CommandsMD\bin\$(Configuration)\net10.0\</_Md>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ReplFile Include="$(_Repl)*.dll;$(_Repl)*.json" />
+      <_MdFile Include="$(_Md)CommandsMD.dll;$(_Md)CommandsMD.deps.json;$(_Md)CommandsMD.runtimeconfig.json;$(_Md)REPL.Attributes.dll" />
+      <None Include="@(_ReplFile)" Pack="true" PackagePath="tools/net10.0/" />
+      <None Include="@(_MdFile)" Pack="true" PackagePath="tools/commandsmd/" />
+      <None Include="$(_Repl)REPL.Attributes.dll" Pack="true" PackagePath="lib/net10.0/" />
+    </ItemGroup>
+  </Target>
+
+</Project>

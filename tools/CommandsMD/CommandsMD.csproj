@@ -7,8 +7,11 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>CommandsMD</AssemblyName>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>commandsmd</ToolCommandName>
+    <PackageId>CommandsMD</PackageId>
+    <Description>Describes a program's command line by reflection over Mono.Options and renders it as commands.json and a man page in markdown.</Description>
     <RootNamespace>CommandsMD</RootNamespace>
-    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

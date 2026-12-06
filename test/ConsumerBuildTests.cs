@@ -12,7 +12,7 @@ public sealed class ConsumerBuildFixture : IDisposable
 
     public ConsumerBuildFixture()
     {
-        var pack = Run(RepoRoot, "pack", Path.Combine(RepoRoot, "src", "REPL.csproj"), "-c", "Release", "-o", Path.Combine(Root, "feed"));
+        var pack = Run(RepoRoot, "pack", Path.Combine(RepoRoot, "src", "REPL.SDK", "REPL.SDK.csproj"), "-c", "Release", "-o", Path.Combine(Root, "feed"));
         if (pack.Code != 0) throw new InvalidOperationException("dotnet pack failed:" + Environment.NewLine + pack.Output);
     }
 

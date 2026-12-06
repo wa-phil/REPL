@@ -1,7 +1,7 @@
 # Distribution: package, template, or fork
 
-*A decision record. **Decided (owner): option A, a private feed, plus E, the template pack.** Implemented: `scripts/publish-feed.sh`, `templates/` (`dotnet new repl-app`), `AGENTS.md`
-shipped in the package, MIT licence. Where a feed lives is a per-user choice (a folder by default, `~/.repl/feed`); the option B `dotnet tool` entry point is not built yet.*
+*A decision record. **Decided (owner): option A, a private feed, plus E, the template pack.** Implemented: `scripts/publish-feed.sh` (feed: the repository's `Feeds/` folder), `templates/` (`dotnet new repl-app`), `AGENTS.md`
+shipped in the package, MIT licence, versions from git tags (`vMAJOR.MINOR`, third part = commits since the tag, SHA compiled in), `REPL.Tool` and `CommandsMD` as dotnet tools, and CommandsMD plus the Mono.Options sources inside `REPL.SDK`.*
 
 ## What exists today
 
@@ -45,13 +45,14 @@ fine for an experiment and bad for something you want to keep upgrading. The fix
 Mostly packaging and process, not redesign: a `pack` script and CI job that publishes to the chosen feed; `PackAsTool` (or a second package) if you want the tool installable on its own; the template
 pack; the generator version stamp and the stale-code rule; `schemaVersion` plus a migration step. The engine/app separation already exists in the folder layout.
 
-## Known gaps in option A today (found by reading, not yet by a spike)
+## The spike (done): can the tool workflow be reached from the package alone?
 
-The spec-first tool workflow is not reachable from `REPL.SDK` alone: `tools/CommandsMD` links `MonoOptions/*.cs` by relative path and is not in the package, and `generate` means running the DLL from
-the package's `tools/` folder. A consumer can use the validator today; a consumer who wants the tool workflow needs the describer shipped (as a source package or a library) and a `dotnet tool` entry point.
-Treat that as part of A's cost, and confirm with a spike (build a copy of CommandsMD outside this repo against only a packed feed) before committing to it.
+It could not, and now it can. Copying `tools/CommandsMD` out of the repository failed on both relative `MonoOptions/*.cs` links (`CS2001`) and the `ProjectReference` to `REPL.Attributes` (`MSB9008`). The fix is what the
+package now carries: `REPL.Attributes` (referenced through `REPL.SDK`), the Mono.Options sources and describer (`-p:ReplMonoOptions=true`), and CommandsMD itself. With the copy's csproj rewritten to a
+`PackageReference` on `REPL.SDK`, it builds against only the feed, passes REPL's own rules, and its man page for `REPL.dll` is identical to the checked-in `commands.md`.
+`test/VersioningTests.cs` keeps that spike as a permanent test. `generate` is likewise reachable as the `repl` dotnet tool instead of a DLL in the NuGet cache.
 
-## Questions for the owner (answered: A + E; the feed location and the `dotnet tool` question remain open)
+## Questions for the owner (answered: A + E; the feed is `Feeds/` in the repository; the tools are dotnet tools)
 
 1. **Which path?** A (package on a private feed) plus the template pack, as recommended; or C (source dependency), or D (fork) only.
 2. **Where would a feed live?** A folder or share, a git host's registry (which host?), or a self-hosted server.

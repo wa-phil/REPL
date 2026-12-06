@@ -30,9 +30,10 @@ class Program
         { "markdown|m=", "Write the man page here. With neither --json nor --markdown, the man page goes to standard output.", v => markdown = v },
     };
 
-    static string Version() => typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.1.0.0";
+    static string Version() =>
+        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Program).Assembly)?.InformationalVersion ?? "0.0.0";
 
-    static CliMeta Meta() => new("CommandsMD", Version(),
+    static CliMeta Meta() => new("CommandsMD", "",
         "Describe a program's command line by reflection and render it as a man page in markdown.",
         "Describes a program's command line and renders it as a man page in markdown. Given an assembly, it reflects over how the program uses Mono.Options "
         + "(the same inference `REPL commands` uses) and can write the commands.json, the markdown, or both; given a commands.json it only renders. "

@@ -3,7 +3,6 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>REPL.Templates</PackageId>
-    <Version>0.1.0</Version>
     <Description>`dotnet new repl-app`: a project that consumes REPL.SDK from a private feed.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <TargetFramework>net10.0</TargetFramework>
@@ -15,8 +14,22 @@
     <NoWarn>$(NoWarn);NU5128;NU5110;NU5111</NoWarn>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Content Include="repl-app\**\*" Exclude="repl-app\**\bin\**;repl-app\**\obj\**" PackagePath="content" />
-  </ItemGroup>
+  <!-- The template's default sdkVersion is this build's version, so a scaffolded project references the package it came from. -->
+  <Target Name="StageTemplate" BeforeTargets="_GetPackageFiles" DependsOnTargets="ReplGitVersion">
+    <ItemGroup>
+      <_Src Include="repl-app\**\*" Exclude="repl-app\**\bin\**;repl-app\**\obj\**" />
+    </ItemGroup>
+    <RemoveDir Directories="$(IntermediateOutputPath)template" />
+    <Copy SourceFiles="@(_Src)" DestinationFiles="@(_Src->'$(IntermediateOutputPath)template\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <PropertyGroup>
+      <_Json>$(IntermediateOutputPath)template\.template.config\template.json</_Json>
+      <_Text>$([System.IO.File]::ReadAllText('$(_Json)'))</_Text>
+      <_Text>$(_Text.Replace('"defaultValue": "0.0.0"', '"defaultValue": "$(Version)"'))</_Text>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_Json)" Lines="$([MSBuild]::Escape($(_Text)))" Overwrite="true" />
+    <ItemGroup>
+      <Content Include="$(IntermediateOutputPath)template\**\*" PackagePath="content" />
+    </ItemGroup>
+  </Target>
 
 </Project>

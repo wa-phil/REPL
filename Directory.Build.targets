@@ -1,0 +1,32 @@
+<Project>
+
+  <!--
+    One version for everything in this repository, derived from git: tags are vMAJOR.MINOR; the version is MAJOR.MINOR.N where N is the number of commits since the tag
+    (a build at the tag itself is MAJOR.MINOR.0). The commit SHA is compiled in as the metadata part of the informational version (1.0.3+sha). Without git or without a
+    tag the version is 0.0.0 and the SHA "unknown", so a source archive still builds.
+  -->
+  <Target Name="ReplGitVersion" BeforeTargets="GetAssemblyVersion;GenerateNuspec;GenerateTemplatePackage">
+    <Exec Command="git describe --tags --long --match &quot;v[0-9]*.[0-9]*&quot;" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
+          StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_ReplDescribe" />
+    </Exec>
+    <Exec Command="git rev-parse HEAD" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
+          StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_ReplSha" />
+    </Exec>
+    <PropertyGroup>
+      <_ReplDescribeOk>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_ReplDescribe)', '^v\d+\.\d+-\d+-g[0-9a-f]+$'))</_ReplDescribeOk>
+      <_ReplShaOk>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_ReplSha)', '^[0-9a-f]{40}$'))</_ReplShaOk>
+      <Version Condition="'$(_ReplDescribeOk)' == 'True'">$([System.Text.RegularExpressions.Regex]::Replace('$(_ReplDescribe)', '^v(\d+)\.(\d+)-(\d+)-g[0-9a-f]+$', '$1.$2.$3'))</Version>
+      <Version Condition="'$(_ReplDescribeOk)' != 'True'">0.0.0</Version>
+      <ReplCommit Condition="'$(_ReplShaOk)' == 'True'">$(_ReplSha)</ReplCommit>
+      <ReplCommit Condition="'$(_ReplShaOk)' != 'True'">unknown</ReplCommit>
+      <PackageVersion>$(Version)</PackageVersion>
+      <AssemblyVersion>$(Version).0</AssemblyVersion>
+      <FileVersion>$(Version).0</FileVersion>
+      <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+      <InformationalVersion>$(Version)+$(ReplCommit)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
+
+</Project>

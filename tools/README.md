@@ -26,7 +26,7 @@ Every tool also has:
 Regenerating documentation (REPL's `commands.json` is not kept, only the page):
 
 ```
-dotnet build src/REPL.csproj -c Release && dotnet build tools/tools.sln -c Release
+dotnet build src/REPL.csproj -c Release && dotnet build tools/tools.sln -c Release   # or install it: dotnet tool install CommandsMD --add-source Feeds
 dotnet tools/CommandsMD/bin/Release/net10.0/CommandsMD.dll --assembly src/bin/Release/net10.0/REPL.dll --markdown commands.md
 
 # a tool's own page (here CommandsMD documenting itself)

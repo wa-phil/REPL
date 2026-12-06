@@ -262,7 +262,7 @@ public sealed class ToolTests : IDisposable
     [Fact]
     public void VersionAndHelp_WorkWithoutInput()
     {
-        Assert.Equal("CommandsMD 0.1.0.0", RunTool("--version").Out.Trim());
+        Assert.Matches(@"^CommandsMD \d+\.\d+\.\d+\+[0-9a-f]{40}$|^CommandsMD 0\.0\.0\+unknown$", RunTool("--version").Out.Trim());
         var help = RunTool("--help");
         Assert.Equal(0, help.Code);
         Assert.Contains("--input, -i <file>", help.Out);

@@ -1,6 +1,6 @@
 {
   "program": "CommandsMD",
-  "version": "0.1.0.0",
+  "version": "",
   "summary": "Describe a program's command line by reflection and render it as a man page in markdown.",
   "description": "Describes a program's command line and renders it as a man page in markdown. Given an assembly, it reflects over how the program uses Mono.Options (the same inference `REPL commands` uses) and can write the commands.json, the markdown, or both; given a commands.json it only renders. The output is deterministic, so it can be checked in and diffed.",
   "defaultMode": "generate",

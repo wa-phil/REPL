@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="REPL.SDK" Version="0.1.0" />
+    <PackageReference Include="REPL.SDK" Version="*" />
   </ItemGroup>
 
 </Project>

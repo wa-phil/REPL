@@ -14,12 +14,23 @@ Licence: MIT ([LICENSE.txt](LICENSE.txt)). Agents: start with [AGENTS.md](AGENTS
 
 ## Using REPL in another project
 
-REPL ships as one NuGet package, **`REPL.SDK`**, from a **private feed** (a folder of `.nupkg` files; it is not published to nuget.org), plus a template pack, **`REPL.Templates`**.
+REPL is released as NuGet packages from a **private feed**: the [`Feeds/`](Feeds/) folder at the root of this repository (a folder of `.nupkg` files; nothing goes to nuget.org).
+
+| Package | What it is |
+|---------|------------|
+| **`REPL.SDK`** | What a project references: the attributes to compile against, the build step that runs `REPL validate`, the REPL tool and **CommandsMD** (under `tools/`), and the **bundled Mono.Options** with its command-line describer (under `src/MonoOptions/`; opt in with `-p:ReplMonoOptions=true`). |
+| **`REPL.Tool`** | The REPL tool as a `dotnet tool` (command `repl`). |
+| **`CommandsMD`** | CommandsMD as a `dotnet tool` (command `commandsmd`). |
+| **`REPL.Templates`** | `dotnet new repl-app`. |
+
+**Versions** come from git tags named `vMAJOR.MINOR`: a build is `MAJOR.MINOR.N`, where `N` is the number of commits since the tag (`v1.0` itself is `1.0.0`). The version and the commit SHA are compiled into
+every binary (`REPL --version` prints `1.0.0+<sha>`) and are the package version, so a binary, its package and its commit always agree. To cut a release: `git tag v1.1 && scripts/publish-feed.sh`.
+Without git or a tag a build is `0.0.0+unknown`.
 
 **1. Publish the packages to a feed** (once, and again after each REPL change you want to ship). From a checkout of this repository:
 
 ```sh
-scripts/publish-feed.sh                 # feed = $REPL_FEED, else ~/.repl/feed
+scripts/publish-feed.sh                 # feed = $REPL_FEED, else Feeds/ at the repository root
 scripts/publish-feed.sh /path/to/feed   # or name it
 ```
 
@@ -29,15 +40,15 @@ A shared feed can be a network share or a git host's package registry instead of
 **2a. Start a new project from the template**
 
 ```sh
-dotnet new install ~/.repl/feed/REPL.Templates.0.1.0.nupkg
-dotnet new repl-app -n MyApp --feed "$HOME/.repl/feed"     # an absolute path: NuGet does not expand ~
+dotnet new install Feeds/REPL.Templates.1.0.0.nupkg
+dotnet new repl-app -n MyApp --feed "$PWD/Feeds"           # an absolute path: NuGet does not expand ~
 cd MyApp && dotnet build                                   # ... REPL validate: 1 nodes, 9 rules, no violations.
 ```
 
 **2b. Or add it to an existing project**: a `nuget.config` that lists the feed (with `packageSourceMapping` so only `REPL.*` comes from it) and one line in the project file:
 
 ```xml
-<PackageReference Include="REPL.SDK" Version="0.1.0" />
+<PackageReference Include="REPL.SDK" Version="1.0.0" />
 ```
 
 **3. Describe your commands** with attributes from `REPL.Attributes` (they ship in the package):
@@ -57,7 +68,15 @@ public sealed class Account
 
 Every `dotnet build` now validates the output; a violation fails the build with an `error REPLnnnn` line. Rules, codes and the MSBuild switches
 (`ReplValidate`, `ReplGrammar`, `ReplRules`, `ReplDisable`) are in [AGENTS.md](AGENTS.md) and [docs/rules.md](docs/rules.md). To run the session:
-`dotnet ~/.nuget/packages/repl.sdk/<version>/tools/net10.0/REPL.dll interactive --assembly bin/Debug/net10.0/MyApp.dll`.
+`repl interactive --assembly bin/Debug/net10.0/MyApp.dll` after installing the tool:
+
+```sh
+dotnet tool install --global REPL.Tool --add-source /path/to/Feeds      # or: dotnet tool install REPL.Tool --tool-path ./.tools --add-source ...
+dotnet tool install --global CommandsMD --add-source /path/to/Feeds     # man pages: commandsmd --assembly bin/Debug/net10.0/MyApp.dll --markdown commands.md
+```
+
+A program that builds its command line with Mono.Options can use the bundled copy (`-p:ReplMonoOptions=true`) and then be described by CommandsMD. The package alone is enough to build CommandsMD
+outside this repository (a test does exactly that).
 
 Forking this repository instead is supported for experiments, not for projects you want to keep upgrading; see [docs/distribution.md](docs/distribution.md).
 
@@ -156,9 +175,11 @@ human has to perform to achieve various ends.
 | [LICENSE.txt](LICENSE.txt) | MIT licence. |
 | [commands.md](commands.md) | REPL's command line as a man page; generated, and a test fails when it drifts. |
 | [REPL.slnx](REPL.slnx) | The main solution: `src/` and `test/`. Tools build from `tools/tools.sln`. |
-| [src/](src/) | The `REPL` tool and core library (`REPL.csproj`), the attribute assembly (`REPL.Attributes/`), and `build/REPL.SDK.targets`, the build integration. Packed as `REPL.SDK`. |
+| [src/](src/) | The `REPL` tool and core library (`REPL.csproj`, packed as the `REPL.Tool` dotnet tool), the attribute assembly (`REPL.Attributes/`), `build/REPL.SDK.targets` (the build integration) and `REPL.SDK/`, the packaging project for `REPL.SDK`. |
+| [Feeds/](Feeds/) | The private package feed: released `.nupkg` files. |
+| [Directory.Build.props](Directory.Build.props) / [.targets](Directory.Build.targets) | The version (from git tags) and commit SHA stamped into every binary and package. |
 | [templates/](templates/) | The `REPL.Templates` pack (`dotnet new repl-app`). |
-| [scripts/](scripts/) | `publish-feed.sh`: packs `REPL.SDK` and `REPL.Templates` into a feed folder. |
+| [scripts/](scripts/) | `publish-feed.sh`: packs `REPL.SDK`, `REPL.Tool`, `CommandsMD` and `REPL.Templates` into a feed folder (default `Feeds/`). |
 | [tools/](tools/README.md) | Tools built with REPL, each in a named folder, all from `tools/tools.sln`. |
 | [MonoOptions/](MonoOptions/) | Vendored Mono.Options and the describer that reads a command line by reflection (shared source of REPL and the tools). |
 | [spec/](spec/) | `repl.json`: the checked-in grammar of REPL itself; a test fails when it drifts from the code. |
@@ -169,6 +190,6 @@ human has to perform to achieve various ends.
 ## Build and test
 
 ```sh
-dotnet build REPL.slnx && dotnet test REPL.slnx
+dotnet build REPL.slnx && dotnet test REPL.slnx   # the version comes from `git describe`; tag v1.0 first for a real one
 dotnet build tools/tools.sln -c Release
 ```

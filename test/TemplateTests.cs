@@ -15,7 +15,7 @@ public sealed class TemplateTests(ConsumerBuildFixture fixture) : IClassFixture<
         var pack = ConsumerBuildFixture.Run(ConsumerBuildFixture.RepoRoot, "pack", Path.Combine(ConsumerBuildFixture.RepoRoot, "templates", "REPL.Templates.csproj"), "-c", "Release", "-o", fixture.Feed);
         Assert.True(pack.Code == 0, pack.Output);
 
-        var install = New(work, hive, "install", Path.Combine(fixture.Feed, "REPL.Templates.0.1.0.nupkg"));
+        var install = New(work, hive, "install", Directory.GetFiles(fixture.Feed, "REPL.Templates.*.nupkg").Single());
         Assert.True(install.Code == 0, install.Output);
         var scaffold = New(work, hive, "repl-app", "-n", "Demo", "--feed", fixture.Feed);
         Assert.True(scaffold.Code == 0, scaffold.Output);
@@ -30,7 +30,7 @@ public sealed class TemplateTests(ConsumerBuildFixture fixture) : IClassFixture<
     [Fact]
     public void ThePackage_CarriesTheLicenceAndTheAgentGuide()
     {
-        var nupkg = Path.Combine(fixture.Feed, "REPL.SDK.0.1.0.nupkg");
+        var nupkg = Directory.GetFiles(fixture.Feed, "REPL.SDK.*.nupkg").Single();
         using var zip = System.IO.Compression.ZipFile.OpenRead(nupkg);
 
         Assert.Contains(zip.Entries, e => e.FullName == "AGENTS.md");

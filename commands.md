@@ -2,7 +2,7 @@
 
 ## NAME
 
-`REPL` — Typed grammar, type graph and build-time rule enforcement. (version 0.1.0.0)
+`REPL` — Typed grammar, type graph and build-time rule enforcement.
 
 ## SYNOPSIS
 

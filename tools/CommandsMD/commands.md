@@ -2,7 +2,7 @@
 
 ## NAME
 
-`CommandsMD` — Describe a program's command line by reflection and render it as a man page in markdown. (version 0.1.0.0)
+`CommandsMD` — Describe a program's command line by reflection and render it as a man page in markdown.
 
 ## SYNOPSIS
 

@@ -135,3 +135,6 @@ appsettings.Development.local.json
 
 *.pid
 *.seed
+
+# Released packages form the private feed (Feeds/ at the repository root).
+!Feeds/*.nupkg

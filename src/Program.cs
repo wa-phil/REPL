@@ -10,6 +10,7 @@
 // analysis does not track assignments made through the OptionSet lambda
 // closures, so locals would report as unassigned at point of use.
 
+using System.Reflection;
 using System;
 using Mono.Options;
 using Mono.Options.Describe;
@@ -39,11 +40,8 @@ class Program
     [Encoding("list(code,sep=',')")] static string? emit;
     [Encoding("path(file)")] static string? historyFile;
 
-    static string Version()
-    {
-        var v = typeof(Program).Assembly.GetName().Version;
-        return v?.ToString() ?? "0.1.0";
-    }
+    static string Version() =>
+        typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
         static TypeGraph? ReflectGraph()
     {
@@ -329,7 +327,7 @@ class Program
         { "namespace|n=", "Only [Node] types in this namespace; also the namespace of generated code.", v => ns = v },
     };
 
-    static CliMeta Meta() => new("REPL", Version(), "Typed grammar, type graph and build-time rule enforcement.",
+    static CliMeta Meta() => new("REPL", "", "Typed grammar, type graph and build-time rule enforcement.",
         "REPL reads a project's compiled assemblies, builds a type graph, and enforces rules over it. With no mode it starts an interactive session. "
         + "Every mode but `interactive` reads files and exits with a status that makes it usable as a build step.",
         [(0, "Success: no violations, no drift, or the session ended normally."), (1, "Rule violations, spec drift, or invalid input files."),

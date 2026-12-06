@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Status
 
 Phases 1–3 of `docs/roadmap.md` are done (see its status tables): `REPL.slnx` at the repo root, `src/REPL.csproj`
-(the `REPL` tool + `REPL.Core`, packed as the `REPL.SDK` NuGet package), `src/REPL.Attributes/` (the attribute
+(the `REPL` tool + `REPL.Core`, packed as the `REPL.Tool` dotnet tool; `src/REPL.SDK/` packs the `REPL.SDK` package), `src/REPL.Attributes/` (the attribute
 assembly and the `IReplDispatcher` contract consumers compile against, shipped in the same package), and `test/`. All modes are
 implemented: `grammar`, `diff`, `generate`, `validate`, `inspect` (incl. flow CRUD) and `interactive` (terminal UI).
 Interactive is the default mode (bare `REPL` starts a session; `load` adds assemblies from the file system). Validation is an extensible
@@ -25,7 +25,7 @@ Warnings are errors in `src/`; the vendored `MonoOptions/Mono.Options.cs` opts o
 a test fails when it drifts from the code, and tells you how to regenerate it
 (`dotnet run --project src/REPL.csproj -- grammar --assembly src/bin/Debug/net10.0/REPL.dll --out spec/repl.json`).
 
-Distribution: `REPL.SDK` is consumed from a private folder feed (`scripts/publish-feed.sh`), with the `REPL.Templates` pack (`templates/`, `dotnet new repl-app`); `AGENTS.md` (root and inside the package) is the guide for agents consuming it; the licence is MIT (`LICENSE.txt`). Keep README.md, AGENTS.md and `docs/distribution.md` true when the package, feed or MSBuild properties change.
+Versions come from git tags `vMAJOR.MINOR` (version = MAJOR.MINOR.commits-since-tag, SHA compiled into every binary; `Directory.Build.targets`). Distribution: `REPL.SDK` (also carrying CommandsMD and the Mono.Options sources) is consumed from the private folder feed `Feeds/` (`scripts/publish-feed.sh`), with the `REPL.Templates` pack (`templates/`, `dotnet new repl-app`); `AGENTS.md` (root and inside the package) is the guide for agents consuming it; the licence is MIT (`LICENSE.txt`). Keep README.md, AGENTS.md and `docs/distribution.md` true when the package, feed or MSBuild properties change.
 
 ## What this is
 

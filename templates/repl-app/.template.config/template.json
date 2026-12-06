@@ -20,7 +20,7 @@
       "type": "parameter",
       "datatype": "text",
       "description": "The REPL.SDK version to reference.",
-      "defaultValue": "0.1.0",
+      "defaultValue": "0.0.0",
       "replaces": "REPL_SDK_VERSION"
     }
   }

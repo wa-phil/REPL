@@ -19,17 +19,17 @@ The package is **private**. It is published to a **folder feed**, never to nuget
 
 | Fact | Value |
 |------|-------|
-| Package ids | `REPL.SDK` (library + tool + build step), `REPL.Templates` (`dotnet new repl-app`) |
-| Feed (default) | `~/.repl/feed` (override with the `REPL_FEED` environment variable) |
-| Current version | `0.1.0` (see `src/REPL.csproj`) |
+| Package ids | `REPL.SDK` (attributes + build step + REPL and CommandsMD + bundled Mono.Options), `REPL.Tool` (`dotnet tool`, command `repl`), `CommandsMD` (`dotnet tool`, command `commandsmd`), `REPL.Templates` (`dotnet new repl-app`) |
+| Feed | the `Feeds/` folder at the root of the REPL repository (released `.nupkg` files; or whatever `REPL_FEED` / `scripts/publish-feed.sh <dir>` named) |
+| Version | derived from git tags `vMAJOR.MINOR`: `MAJOR.MINOR.<commits since the tag>`; the commit SHA is in every binary (`repl --version` prints `1.0.0+<sha>`). The newest file in `Feeds/` is the latest release; first release: `1.0.0` |
 | Source repository | the checkout this file came from; `scripts/publish-feed.sh [feed-dir]` packs both packages into a feed |
 | Licence | MIT (`LICENSE.txt`) |
 
-If the feed does not exist yet, build it from a checkout of the REPL repository: `scripts/publish-feed.sh` (prints what it published and where).
+If the feed is missing or lacks the version you need, build it from a checkout of the REPL repository: `git tag vX.Y` (if releasing), then `scripts/publish-feed.sh` (prints what it published and where).
 
 ## Wire it into a project
 
-Either scaffold: `dotnet new install ~/.repl/feed/REPL.Templates.0.1.0.nupkg` then `dotnet new repl-app -n MyApp --feed ~/.repl/feed`.
+Either scaffold: `dotnet new install <feed>/REPL.Templates.<version>.nupkg` then `dotnet new repl-app -n MyApp --feed <absolute feed path>` (the template pins the matching `REPL.SDK` version).
 Or wire an existing project by hand, with two files.
 
 `nuget.config` beside the solution (the feed must be an absolute path, no `~`):
@@ -48,7 +48,7 @@ Or wire an existing project by hand, with two files.
 </configuration>
 ```
 
-In the `.csproj`: `<PackageReference Include="REPL.SDK" Version="0.1.0" />`. Then describe your types:
+In the `.csproj`: `<PackageReference Include="REPL.SDK" Version="1.0.0" />` (use the version in the feed). Then describe your types:
 
 ```csharp
 using REPL.Attributes;
@@ -85,14 +85,15 @@ The encoding language is in `docs/encodings.md`; async rules in `docs/async.md`;
 | `-p:ReplValidate=false` | skip the build step |
 | `-p:ReplGrammar=spec/app.json` | a grammar file that is the expected specification; flows are checked against it |
 | `-p:ReplRules=rules.json` | extra rules: JSON templates or a plugin assembly (`;`-separated) |
+| `-p:ReplMonoOptions=true` | compile the package's bundled Mono.Options and command-line describer (`src/MonoOptions/` in the package) into your project; then CommandsMD can describe it |
 | `-p:ReplDisable=REPL0306` | switch a code off (an unknown code is an error; disabled codes are printed every run) |
 
 ## Using the tool directly
 
-The tool is at `~/.nuget/packages/repl.sdk/<version>/tools/net10.0/REPL.dll`:
+Install it as a dotnet tool (`dotnet tool install --global REPL.Tool --add-source <feed>`, then `repl ...`) or run the copy in the package, `~/.nuget/packages/repl.sdk/<version>/tools/net10.0/REPL.dll`:
 `dotnet REPL.dll interactive --assembly bin/Debug/net10.0/MyApp.dll` (a session with menus, forms, history and tab completion),
 `... validate --assembly a.dll [--grammar g.json] [--list-rules]`, `... diff --grammar g.json --assembly a.dll`, `... grammar --assembly a.dll --out spec.json`
-(extract the grammar from code), `... generate --grammar g.json --out Generated --namespace MyApp`, `... inspect ...`. Every mode and switch is in `commands.md`.
+(extract the grammar from code), `... generate --grammar g.json --out Generated --namespace MyApp`, `... inspect ...`. Every mode and switch is in `commands.md`. CommandsMD (man pages from a Mono.Options command line) is `dotnet tool install --global CommandsMD --add-source <feed>`, or `tools/commandsmd/CommandsMD.dll` in the package.
 
 ## Limits worth knowing
 

@@ -8,36 +8,21 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>REPL</RootNamespace>
     <AssemblyName>REPL</AssemblyName>
-    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <PropertyGroup>
-    <PackageId>REPL.SDK</PackageId>
-    <Description>REPL SDK: typed grammar, type graph, and build-time rule enforcement.</Description>
-    <IncludeBuildOutput>false</IncludeBuildOutput>
-    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>repl</ToolCommandName>
+    <PackageId>REPL.Tool</PackageId>
+    <Description>The REPL command-line tool (dotnet tool): typed grammar, type graph, validation, generation, interactive sessions.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="REPL.Attributes\**" />
+    <Compile Remove="REPL.Attributes\**;REPL.SDK\**" />
     <ProjectReference Include="REPL.Attributes\REPL.Attributes.csproj" />
-    <None Include="build\REPL.SDK.targets" Pack="true" PackagePath="build\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
-    <None Include="..\AGENTS.md" Pack="true" PackagePath="\" />
-    <None Include="..\LICENSE.txt" Pack="true" PackagePath="\" />
   </ItemGroup>
-
-  <!-- One package, one tool: the built tool folder ships under tools/, the attribute assembly also under lib/ for consumers to compile against. -->
-  <Target Name="IncludeToolInPackage" BeforeTargets="_GetPackageFiles">
-    <ItemGroup>
-      <_ToolFile Include="$(OutDir)*.dll;$(OutDir)*.json" />
-      <None Include="@(_ToolFile)" Pack="true" PackagePath="tools/net10.0/" />
-      <None Include="$(OutDir)REPL.Attributes.dll" Pack="true" PackagePath="lib/net10.0/" />
-    </ItemGroup>
-  </Target>
 
   <!-- REPL validates itself after every build, with the build it just produced. Bypass only to rebuild the tool when its own rules are what is broken. -->
   <Target Name="ReplSelfValidate" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(ReplSelfValidate)' != 'false'">

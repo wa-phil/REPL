@@ -5,9 +5,17 @@
     <!-- Optional: a grammar file that is the expected spec; flows are checked against it (REPL0100). -->
     <ReplGrammar Condition="'$(ReplGrammar)' == ''"></ReplGrammar>
     <ReplToolDll>$(MSBuildThisFileDirectory)../tools/net10.0/REPL.dll</ReplToolDll>
+    <!-- The bundled CommandsMD: run it with dotnet and this path, giving it an assembly and a markdown output (see AGENTS.md). -->
+    <ReplCommandsMDDll>$(MSBuildThisFileDirectory)../tools/commandsmd/CommandsMD.dll</ReplCommandsMDDll>
+    <ReplMonoOptionsDir>$(MSBuildThisFileDirectory)../src/MonoOptions/</ReplMonoOptionsDir>
     <ReplDotnet Condition="'$(ReplDotnet)' == '' and '$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</ReplDotnet>
     <ReplDotnet Condition="'$(ReplDotnet)' == ''">dotnet</ReplDotnet>
   </PropertyGroup>
+
+  <!-- `-p:ReplMonoOptions=true` compiles the package's Mono.Options and its reflective command-line describer into the project (the same copies REPL and CommandsMD use). -->
+  <ItemGroup Condition="'$(ReplMonoOptions)' == 'true'">
+    <Compile Include="$(ReplMonoOptionsDir)Mono.Options.cs;$(ReplMonoOptionsDir)OptionSetDescriber.cs" Link="MonoOptions/%(Filename)%(Extension)" />
+  </ItemGroup>
 
   <!-- Rule plugins: `-p:ReplPlugin=true` compiles against the tool's own assembly (IRule, RuleContext, TypeGraph); it is not copied. -->
   <ItemGroup Condition="'$(ReplPlugin)' == 'true'">
