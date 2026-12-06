@@ -16,6 +16,9 @@ rule set (`docs/rules.md`). Event loops use `Loop.Until` (LINQ), because the con
 (flow editing, `--list-rules` and the session itself do not; the graph model types other than `TypeGraph` are not nodes). Every build of `src/REPL.csproj` runs `REPL validate` on the REPL.dll it
 just produced; if its self-description breaks a rule the build fails with "REPL failed its own validation". To rebuild the tool when its own
 rules are what is broken, bypass once with `dotnet build -p:ReplSelfValidate=false`. The build step also applies `spec/repl.rules.json` (project rules: path-like inputs must declare a `[Suggest]` source).
+Every string input declares what it encodes with `[Encoding]` (`docs/encodings.md`); tools live under `tools/`, each in an explicitly named folder, all
+built from the single `tools/tools.sln` (`tools/README.md`: spec first, generated partial types, hand-written bodies). `docs/commands.json` is generated
+by `REPL commands` (reflection over Mono.Options usage) and `docs/commands.md` by `tools/CommandsJsonToMarkdown`; tests fail when either drifts.
 Warnings are errors in `src/`; the vendored `MonoOptions/Mono.Options.cs` opts out of nullable/obsolete diagnostics for that file only.
 `spec/repl.json` is the checked-in spec of the tool;
 a test fails when it drifts from the code, and tells you how to regenerate it

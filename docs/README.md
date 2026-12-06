@@ -7,6 +7,9 @@ Design and planning documents for the REPL SDK.
 | [design.md](design.md) | Implementation plan for the REPL SDK: package/executable model, multi-mode `REPL` CLI, canonical type graph, grammar (JSON), code generation, validation engine, build integration, terminal UI, roadmap, and risk areas. |
 | [plan.md](plan.md) | Bring-up sequence and build order: the module dependency graph, milestone-based milestones (M0–M8), critical path, parallelization, and risks. |
 | [roadmap.md](roadmap.md) | Current plan and status: evaluation, the revised gated step sequence (supersedes plan.md's milestone order), decisions taken, and per-step evidence. |
+| [encodings.md](encodings.md) | The encoding language (`[Encoding]`): paths, lists, maps, escaping, canonical spelling, and what reads it. |
+| [commands.md](commands.md) | REPL's command line as a man page in markdown. **Generated**: `commands.json` by `REPL commands`, then `commands.md` by `tools/CommandsJsonToMarkdown`. |
+| [commands.json](commands.json) | The machine-readable command-line description that `commands.md` is rendered from. |
 | [rules.md](rules.md) | Writing validation rules: JSON templates, plugin assemblies, the contract, and the built-in codes. |
 | [conventions.md](conventions.md) | Coding conventions for `src/`, enforced by `test/ConventionTests.cs`. |
 

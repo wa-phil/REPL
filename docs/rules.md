@@ -19,10 +19,11 @@ prints the catalog.
    fields); a trailing `*` matches a prefix (`tag:*`). For `params` and `fields`, `nameMatches` (regex) and `type` (e.g. `"string"`) narrow the
    selection, and `{name}` in `require`/`when` is the input's own name. Messages default to `{where}: {detail}`.
 
-   Example, which REPL applies to itself (`spec/repl.rules.json`): *a string input whose name looks like a path must declare where its values
-   come from* (`"select": "params", "type": "string", "nameMatches": "(?i)(path|file|assembly|grammar|spec|rules|references)", "require": "suggest:{name}=*"`).
-   It is a naming convention: it misses inputs named otherwise, and cannot tell inputs from outputs on its own, which is why the record version
-   is scoped to records tagged `[Tag("input")]`. The structural alternative is to model such inputs as node types so session state resolves them.
+   Example, which REPL applies to itself (`spec/repl.rules.json`): *every string input must declare what it encodes*
+   (`"select": "params", "type": "string", "require": "encoding:{name}=*"`, see [encodings.md](encodings.md)). It is structural, so it cannot miss an input
+   by name; the record version is scoped to records tagged `[Tag("input")]`, because a record field alone cannot be told from an output. (The
+   first version of this rule matched names like `path`, and its first run flagged an *output* field; `nameMatches` is still available for rules that
+   really are about naming.)
    Every problem in a rule file is reported at once.
 2. **A plugin assembly.** Implement `IRule` (in `REPL.Core`, shipped as the tool's own `REPL.dll`) in a project that sets `ReplPlugin`:
    ```xml
@@ -50,7 +51,7 @@ prints the catalog.
 | REPL0001 / 0002 | commands: unknown type in a signature or field; ambiguous alias |
 | REPL0100 / 0101 / 0102 | flows: incomplete implementation (missing items head to tail); tail unreachable; head or tail missing |
 | REPL0200-0204 | state: singleton and context together; flow not named; unknown flow; context not a record; mutable context |
-| REPL0300-0303 | forms: invalid regex; regex on a non-string; validator not found; wrong validator signature |
+| REPL0300-0305 | forms: invalid regex; regex on a non-string; validator not found; wrong validator signature; an `[Encoding]` that does not parse; an `[Encoding]` on a non-string input |
 | REPL0900 / 0901 / 0902 | a rule threw; a rule reported an undeclared code; bad rule configuration |
 | REPL0000 / REPL0400 / REPL0500 / REPL0999 | not rules, so they cannot be disabled: invalid grammar; the implementation cannot be represented as a graph; a flow edit failed; an unexpected tool error |
 

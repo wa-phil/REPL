@@ -243,6 +243,16 @@ guard it). The self-description exercises the commands rule (REPL0001), flows wi
 ToGraph, TypeGraph, Validate), state (a singleton) and forms (a regex on `CheckOptions.Disable`); it has no flow-context state or semantic validators.
 Values whose type defines its own `ToString()` print through it (`TypeGraph(12 nodes)`).
 
+### 8.2 Encodings, the command-line description, and tools
+
+`[Encoding]` (`docs/encodings.md`) annotates what a string encodes; the codec parses, validates, decodes and encodes with explicit escaping, and the
+session derives suggestions and element-wise entry from it. `REPL commands` prints the command line as JSON: `OptionSetDescriber` (shared source beside the
+vendored Mono.Options) reflects over the live `OptionSet`, unwraps each option's handler closure to the user's lambda, reads its IL to learn which static
+field it stores to (a `List.Add` marks it repeatable), and reads the IL of each `[CliMode]` method (following calls and lambdas, but not the option handlers)
+to learn which fields the mode reads, which is exactly the options it accepts. A field's `[Encoding]` gives a value's kind. Debug and Release builds give
+identical output. `tools/CommandsJsonToMarkdown` renders it as a man page and was built spec first (`tools/README.md`); `generate --emit types,partial`
+emits partial verb declarations so the compiler enforces completeness.
+
 ## 9. `REPL inspect`
 
 Non-interactive introspection and flow CRUD.
