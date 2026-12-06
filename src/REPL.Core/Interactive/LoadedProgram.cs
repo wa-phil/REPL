@@ -79,8 +79,8 @@ public sealed class LoadedProgram : IDisposable
             var p = x.p;
             if (!acc.Ok) return acc;
             var optional = x.i < declared.Length && declared[x.i].EndsWith('?') && !p.ParameterType.IsValueType;
-            var source = verb.Annotations.FirstOrDefault(a => a.StartsWith($"suggest:{p.Name}=")) is { } sa ? sa[(sa.IndexOf('=') + 1)..] : null;
-            var value = IsNounArgument(p.ParameterType) ? NounArgument(p) : _forms.Read(p.ParameterType, p.Name ?? "value", null, optional, source);
+            var (source, encoding) = FormRunner.Hints(verb.Annotations, p.Name ?? "");
+            var value = IsNounArgument(p.ParameterType) ? NounArgument(p) : _forms.Read(p.ParameterType, p.Name ?? "value", null, optional, source, encoding);
             if (value.Ok) acc.Values.Add(value.Value);
             return (acc.Values, value.Ok);
         });

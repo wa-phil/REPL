@@ -20,7 +20,7 @@ public sealed class RuleSetTests
     public void Default_ListsTheFourBuiltIns_WithEveryDocumentedCode()
     {
         Assert.Equal(new[] { "commands", "flows", "state", "forms" }, RuleSet.Default.Rules.Select(r => r.Id));
-        Assert.Equal(new[] { "REPL0001", "REPL0002", "REPL0100", "REPL0101", "REPL0102", "REPL0200", "REPL0201", "REPL0202", "REPL0203", "REPL0204", "REPL0300", "REPL0301", "REPL0302", "REPL0303" }, RuleSet.Default.Codes);
+        Assert.Equal(new[] { "REPL0001", "REPL0002", "REPL0100", "REPL0101", "REPL0102", "REPL0200", "REPL0201", "REPL0202", "REPL0203", "REPL0204", "REPL0300", "REPL0301", "REPL0302", "REPL0303", "REPL0304", "REPL0305" }, RuleSet.Default.Codes);
     }
 
     [Fact]

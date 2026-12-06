@@ -37,9 +37,9 @@ public static class GrammarValidator
                 .Select(a => $"verb {on.Key}.{v.Name}: alias '{a}' collides with a verb name"));
         });
 
-        var suggestions = g.Annotations.SelectMany(kv => kv.Value.Where(a => a.StartsWith("suggest:")).Select(a => SuggestionProblem($"{kv.Key}", a,
+        var suggestions = g.Annotations.SelectMany(kv => kv.Value.Where(IsInputAnnotation).Select(a => SuggestionProblem($"{kv.Key}", a,
                 g.Records.FirstOrDefault(r => r.Name == kv.Key)?.Fields.Where(f => IsText(f.Type)).Select(f => f.Name))))
-            .Concat(g.Verbs.SelectMany(v => v.Annotations.Where(a => a.StartsWith("suggest:")).Select(a => SuggestionProblem($"verb {v.On}.{v.Name}", a,
+            .Concat(g.Verbs.SelectMany(v => v.Annotations.Where(IsInputAnnotation).Select(a => SuggestionProblem($"verb {v.On}.{v.Name}", a,
                 v.Inputs.Where(i => IsText(i.Type)).Select(i => i.Name))))).OfType<string>();
 
         return duplicates.Concat(suggestions).Concat(annotationTargets).Concat(fieldErrors).Concat(enumErrors)
@@ -48,13 +48,18 @@ public static class GrammarValidator
 
     private static bool IsText(string type) => TypeNames.Identity(TypeNames.Normalize(type)) == "string";
 
+    private static bool IsInputAnnotation(string a) => a.StartsWith("suggest:") || a.StartsWith("encoding:");
+
+    // `suggest:Name=source` and `encoding:Name=spec` must name a string input; an encoding must also parse.
     private static string? SuggestionProblem(string where, string annotation, IEnumerable<string>? textInputs)
     {
-        var body = annotation["suggest:".Length..];
+        var kind = annotation[..annotation.IndexOf(':')];
+        var body = annotation[(kind.Length + 1)..];
         var eq = body.IndexOf('=');
         var name = eq < 0 ? body : body[..eq];
-        return eq <= 0 || eq == body.Length - 1 ? $"{where}: '{annotation}' must look like suggest:Name=source"
+        return eq <= 0 || eq == body.Length - 1 ? $"{where}: '{annotation}' must look like {kind}:Name={(kind == "suggest" ? "source" : "spec")}"
             : textInputs is null || !textInputs.Contains(name) ? $"{where}: '{annotation}' names '{name}', which is not a string input"
+            : kind == "encoding" && !EncodingSpec.TryParse(body[(eq + 1)..], out _, out var error) ? $"{where}: encoding for '{name}' is not valid: {error}"
             : null;
     }
 

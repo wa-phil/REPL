@@ -6,12 +6,31 @@ namespace REPL.Core;
 /// <summary>
 /// Form rules on record fields. REPL0300 regex constraint must compile; REPL0301 regex applies to string fields only;
 /// REPL0302 semantic validator must name an existing public static method (checked when an assembly is supplied);
-/// REPL0303 that method must be <c>bool Method(FieldType)</c>.
+/// REPL0303 that method must be <c>bool Method(FieldType)</c>; REPL0304 an <c>encoding:</c> annotation must parse; REPL0305 it must name a string input.
 /// </summary>
 public static class FormValidator
 {
     public static IReadOnlyList<Violation> Validate(TypeGraph graph, Assembly? assembly) =>
-        Validate(graph, assembly, graph.Nodes.Where(n => n.Kind == TypeGraphKind.Enum).Select(n => n.Name).ToHashSet());
+        Validate(graph, assembly, graph.Nodes.Where(n => n.Kind == TypeGraphKind.Enum).Select(n => n.Name).ToHashSet())
+            .Concat(graph.Nodes.SelectMany(n => EncodingProblems(n))).ToArray();
+
+    // Verb parameters are checked against the verb's inputs, record properties against the record's fields.
+    private static IEnumerable<Violation> EncodingProblems(TypeGraphNode node) =>
+        node.Verbs.SelectMany(v => v.Annotations.Where(a => a.StartsWith("encoding:")).SelectMany(a =>
+            EncodingProblem($"{node.Name}.{v.Signature}", a, v.Params.Where(p => p.Role == TypeGraphRole.Input).ToDictionary(p => p.Name, p => p.Type))))
+        .Concat(node.Annotations.Where(a => a.StartsWith("encoding:")).SelectMany(a =>
+            EncodingProblem(node.Name, a, node.Fields.ToDictionary(f => f.Name, f => f.Type))));
+
+    private static IEnumerable<Violation> EncodingProblem(string where, string annotation, Dictionary<string, string> inputs)
+    {
+        var body = annotation["encoding:".Length..];
+        var eq = body.IndexOf('=');
+        var name = eq < 0 ? body : body[..eq];
+        var parse = !EncodingSpec.TryParse(eq < 0 ? "" : body[(eq + 1)..], out _, out var error) ? [new Violation("REPL0304", $"{where}: encoding for '{name}' is not valid: {error}")] : Array.Empty<Violation>();
+        var text = !inputs.TryGetValue(name, out var type) || TypeNames.Identity(type) != "string"
+            ? [new Violation("REPL0305", $"{where}: encoding names '{name}', which is not a string input")] : Array.Empty<Violation>();
+        return parse.Concat(text);
+    }
 
     private static IReadOnlyList<Violation> Validate(TypeGraph graph, Assembly? assembly, IReadOnlySet<string> enums) =>
         graph.Nodes.Where(n => n.Kind == TypeGraphKind.Record)

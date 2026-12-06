@@ -38,7 +38,7 @@ public static class CodeGenerator
             .ToArray();
     }
 
-    private static readonly string[] KnownPrefixes = ["command", "static", "flags", "tag:", "suggest:", "flow-start:", "flow-tail:", "state:singleton", "state:flow:"];
+    private static readonly string[] KnownPrefixes = ["command", "static", "flags", "tag:", "suggest:", "encoding:", "flow-start:", "flow-tail:", "state:singleton", "state:flow:"];
 
     private static IEnumerable<string> ExternalErrors(GrammaticalFile g) =>
         g.Externals.Select(e => $"external type '{e}': cannot generate code without knowing its namespace; use a library type or write it by hand");
@@ -104,9 +104,10 @@ public static class CodeGenerator
             .Append("            }"));
     }
 
-    // `suggest:Name=source` annotations live on the verb or record in the graph, but are attributes on the parameter or property in code.
+    // `suggest:` and `encoding:` annotations live on the verb or record in the graph, but are attributes on the parameter or property in code.
     private static string Suggestion(IEnumerable<string> annotations, string name) =>
-        annotations.FirstOrDefault(a => a.StartsWith($"suggest:{name}=")) is { } a ? $"[Suggest({Literal(a[(a.IndexOf('=') + 1)..])})] " : "";
+        string.Concat(new[] { ("suggest", "Suggest"), ("encoding", "Encoding") }.Select(k =>
+            annotations.FirstOrDefault(a => a.StartsWith($"{k.Item1}:{name}=")) is { } a ? $"[{k.Item2}({Literal(a[(a.IndexOf('=') + 1)..])})] " : ""));
 
     private static string Ident(string name) => Keywords.Contains(name) ? "@" + name : name;
 

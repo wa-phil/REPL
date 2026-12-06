@@ -72,3 +72,14 @@ public sealed class SuggestAttribute(string source) : Attribute
 {
     public string Source { get; } = source;
 }
+
+/// <summary>
+/// Says how a string encodes data: <c>text</c>, <c>code</c>, <c>int</c>, <c>bool</c>, <c>json</c>, <c>enum(Name)</c>, <c>path(file|dir|assembly[,glob])</c>,
+/// <c>list(item[,sep=';'][,esc='\'])</c> or <c>map(key,value[,sep][,pair][,esc])</c>. Becomes the annotation <c>encoding:Name=spec</c>.
+/// See docs/encodings.md for the language and the escaping rules.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
+public sealed class EncodingAttribute(string spec) : Attribute
+{
+    public string Spec { get; } = spec;
+}

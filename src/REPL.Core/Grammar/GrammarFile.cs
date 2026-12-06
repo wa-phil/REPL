@@ -38,6 +38,8 @@ public sealed partial class GrammaticalFile
         var copy = Deserialize(Serialize());
         copy.Records.SelectMany(r => r.Fields).ToList().ForEach(f => f.Type = TypeNames.Normalize(f.Type));
         copy.Verbs.SelectMany(v => v.Inputs.Concat(v.Outputs)).ToList().ForEach(p => p.Type = TypeNames.Normalize(p.Type));
+        copy.Verbs.ToList().ForEach(v => v.Annotations = AnnotationText.Canonical(v.Annotations));
+        copy.Annotations.Keys.ToList().ForEach(k => copy.Annotations[k] = AnnotationText.Canonical(copy.Annotations[k]));
         return copy;
     }
 

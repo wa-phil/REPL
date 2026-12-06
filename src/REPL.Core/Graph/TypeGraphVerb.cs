@@ -23,7 +23,7 @@ public sealed class TypeGraphVerb : IEquatable<TypeGraphVerb>
         Params = (parameters ?? []).ToArray();
         ReturnType = returnType;
         Aliases = (aliases ?? []).Distinct().OrderBy(a => a, StringComparer.Ordinal).ToArray();
-        Annotations = (annotations ?? []).Distinct().OrderBy(a => a, StringComparer.Ordinal).ToArray();
+        Annotations = AnnotationText.Canonical(annotations);
     }
 
     /// <summary>Overload-distinguishing signature: name plus ordered parameter types.</summary>

@@ -211,7 +211,7 @@ public sealed class SuggestionTests : IDisposable
     // ---- the blank-path failure from the field report ----
 
     [Fact]
-    public void WorkbenchReflect_WithABlankAssembly_SaysWhatToDo()
+    public void WorkbenchReflect_WithABlankAssembly_IsRejectedByTheEncodingBeforeItRuns()
     {
         var asm = typeof(Workbench).Assembly;
         var model = new RuntimeModel(asm, ReflectionGraphBuilder.Build(asm));
@@ -219,7 +219,8 @@ public sealed class SuggestionTests : IDisposable
 
         new Session(model, RuntimeLoader.Dispatcher(model), new PlainPrompter(new StringReader("workbench reflect\n\n\n\n"), output)).Run();
 
-        Assert.Contains("no assembly given: choose one of the loaded assemblies, or type a path to a .dll", output.ToString());
+        Assert.Contains("'' is not a valid assembly path", output.ToString());
+        Assert.Contains("cancelled", output.ToString());
         Assert.DoesNotContain("(flow: check)", output.ToString());
     }
 
@@ -228,23 +229,23 @@ public sealed class SuggestionTests : IDisposable
     private string Subject(string source) => TestCompiler.Compile(_dir, $"Subj{Guid.NewGuid():N}", source);
 
     [Fact]
-    public void TheNamingRule_FlagsAPathLikeInputWithoutASource_AndPassesOnceItHasOne()
+    public void TheStructuralRule_FlagsEveryStringInputWithoutAnEncoding_AndPassesOnceTheyHaveOne()
     {
-        var bad = Subject("using REPL.Attributes; namespace S; [Node] public sealed class T { [Verb] public string Load(string path, string label, int fileCount) => path; }");
-        var good = Subject("using REPL.Attributes; namespace S; [Node] public sealed class T { [Verb] public string Load([Suggest(\"assemblies\")] string path, string label, int fileCount) => path; }");
+        var bad = Subject("using REPL.Attributes; namespace S; [Node] public sealed class T { [Verb] public string Load(string path, string label, int count) => path; }");
+        var good = Subject("using REPL.Attributes; namespace S; [Node] public sealed class T { [Verb] public string Load([Encoding(\"path(file)\")] string path, [Encoding(\"text\")] string label, int count) => path; }");
 
         var failing = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", bad, "--rules", Rules]);
         var passing = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--assembly", good, "--rules", Rules]);
 
         Assert.Equal(1, failing.Code);
-        Assert.Contains("SELF001: T.Load(string,string,int) 'path': a path-like input must say where its values come from", failing.Err);
-        Assert.DoesNotContain("'label'", failing.Err);
-        Assert.DoesNotContain("fileCount", failing.Err);
+        Assert.Contains("SELF001: T.Load(string,string,int) 'path': a string input must say what it encodes", failing.Err);
+        Assert.Contains("'label'", failing.Err);
+        Assert.DoesNotContain("'count'", failing.Err);
         Assert.Equal(0, passing.Code);
     }
 
     [Fact]
-    public void TheNamingRule_AppliesToTaggedInputRecordsOnly_SoOutputsAreNotFlagged()
+    public void TheStructuralRule_AppliesToTaggedInputRecordsOnly_SoOutputsAreNotFlagged()
     {
         var subject = Subject("using REPL.Attributes; namespace S; [Node, Tag(\"input\")] public sealed record In(string Path); [Node] public sealed record Out(string Path);");
 

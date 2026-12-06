@@ -27,12 +27,20 @@ public sealed record FormContext(TypeGraph Graph, Assembly Assembly, Func<string
 public sealed class FormRunner(IPrompter prompter, FormContext context)
 {
     /// <param name="optional">The type was declared nullable (`string?`): a blank answer means none.</param>
-    /// <param name="source">Where this string input's values come from (`assemblies`, `files:*.json`), when its declaration says so.</param>
-    public FormResult Read(Type type, string label, TypeGraphField? field = null, bool optional = false, string? source = null) =>
-        Nullable.GetUnderlyingType(type) is not null ? ReadScalar(type, label, field, optional, null)
+    /// <summary>The `[Suggest]` source and `[Encoding]` spec declared for the input called <paramref name="name"/> in a verb's or record's annotations.</summary>
+    public static (string? Source, string? Encoding) Hints(IEnumerable<string> annotations, string name)
+    {
+        string? Find(string kind) => annotations.FirstOrDefault(a => a.StartsWith($"{kind}:{name}=")) is { } a ? a[(a.IndexOf('=') + 1)..] : null;
+        return (Find("suggest"), Find("encoding"));
+    }
+
+    /// <param name="source">Where this string input's values come from (`assemblies`, `files:*.json`); derived from the encoding when not given.</param>
+    /// <param name="encoding">How the string encodes data (`list(path(file,*.json))`); drives validation and element-wise entry.</param>
+    public FormResult Read(Type type, string label, TypeGraphField? field = null, bool optional = false, string? source = null, string? encoding = null) =>
+        Nullable.GetUnderlyingType(type) is not null ? ReadScalar(type, label, field, optional, null, null)
         : type == typeof(bool) ? ReadChoice(type, label, ["True", "False"], false)
         : type.IsEnum ? ReadChoice(type, label, Enum.GetNames(type), type.IsDefined(typeof(FlagsAttribute), false))
-        : IsScalar(type) ? ReadScalar(type, label, field, optional || field is { Type: var t } && t.EndsWith('?') && !type.IsValueType, type == typeof(string) ? source : null)
+        : IsScalar(type) ? ReadScalar(type, label, field, optional || field is { Type: var t } && t.EndsWith('?') && !type.IsValueType, type == typeof(string) ? source ?? DerivedSource(encoding) : null, type == typeof(string) ? encoding : null)
         : ElementType(type) is { } element ? ReadCollection(type, element, label)
         : context.Graph.NodeByName(type.Name) is { Kind: TypeGraphKind.Record } node ? ReadRecord(type, node, label)
         : Unsupported(type);
@@ -63,18 +71,48 @@ public sealed class FormRunner(IPrompter prompter, FormContext context)
 
     private sealed record Attempt(FormResult? Result);
 
-    private FormResult ReadScalar(Type type, string label, TypeGraphField? field, bool optional, string? source)
+    private static string? DerivedSource(string? encoding) => ParseSpec(encoding) is { } spec ? Encodings.SuggestionFor(spec) : null;
+
+    private static EncodingSpec? ParseSpec(string? encoding) => encoding is not null && EncodingSpec.TryParse(encoding, out var spec, out _) ? spec : null;
+
+    private FormResult ReadScalar(Type type, string label, TypeGraphField? field, bool optional, string? source, string? encoding)
     {
         var suggestions = source is null ? null : context.Suggest?.Invoke(source);
         if (source is not null && suggestions is null) prompter.Print($"  (no suggestions: unknown source '{source}')");
-        return Loop.Until(new Attempt(null), _ => TryOnce(type, label, field, optional, source, suggestions), a => a.Result is not null).Result!;
+        var spec = ParseSpec(encoding);
+        if (spec is EncodingSpec.List list && suggestions is { Count: > 0 }) return ReadListElements(label, source!, list, suggestions, optional);
+        return Loop.Until(new Attempt(null), _ => TryOnce(type, label, field, optional, source, suggestions, spec), a => a.Result is not null).Result!;
     }
 
-    private Attempt TryOnce(Type type, string label, TypeGraphField? field, bool optional, string? source, IReadOnlyList<string>? suggestions)
+    private sealed record Elements(IReadOnlyList<string> Items, bool Done, bool Cancelled);
+
+    // A list-encoded string is built one element at a time (each with the element's suggestions) and encoded with the spec's own escaping.
+    private FormResult ReadListElements(string label, string source, EncodingSpec.List list, IReadOnlyList<string> suggestions, bool optional)
+    {
+        var end = Loop.Until(new Elements([], false, false), e => NextElement(e, label, source, list, suggestions), e => e.Done);
+        if (end.Cancelled) return FormResult.Cancelled;
+        var text = Encodings.Encode(list, new EncodedValue.Items(end.Items.Select(i => (EncodedValue)new EncodedValue.Scalar(i)).ToArray()));
+        prompter.Print($"  {label}: {(text.Length == 0 ? "(none)" : text)}");
+        return new FormResult(true, text.Length == 0 && optional ? null : text);
+    }
+
+    private Elements NextElement(Elements state, string label, string source, EncodingSpec.List list, IReadOnlyList<string> suggestions)
+    {
+        var picked = prompter.ChooseOrType($"{label}[{state.Items.Count}] ({source}; (none) finishes)", suggestions, optional: true);
+        if (picked is null) return state with { Done = true, Cancelled = true };
+        if (picked.Length == 0) return state with { Done = true };
+        var problems = Encodings.Validate(list.Item, picked);
+        if (problems.Count == 0) return state with { Items = [.. state.Items, picked] };
+        prompter.Print("  " + problems[0]);
+        return state;
+    }
+
+    private Attempt TryOnce(Type type, string label, TypeGraphField? field, bool optional, string? source, IReadOnlyList<string>? suggestions, EncodingSpec? spec)
     {
         var line = suggestions is { Count: > 0 } ? Suggested(label, source!, suggestions, optional) : prompter.Line($"{label} ({TypeNames.NameOf(type)}{(optional ? "?" : "")}): ");
         if (line is null) return new Attempt(FormResult.Cancelled);
         if (optional && line.Length == 0 && !type.IsValueType) return new Attempt(new FormResult(true, null));
+        if (spec is not null && Encodings.Validate(spec, line) is { Count: > 0 } invalid) return Retry(invalid[0]);
         return Problem(type, line, field, out var value) is { } problem ? Retry(problem) : new Attempt(new FormResult(true, value));
     }
 
@@ -142,8 +180,8 @@ public sealed class FormRunner(IPrompter prompter, FormContext context)
         {
             if (!acc.Ok) return acc;
             var property = type.GetProperty(f.Name);
-            var source = node.Annotations.FirstOrDefault(a => a.StartsWith($"suggest:{f.Name}=")) is { } sa ? sa[(sa.IndexOf('=') + 1)..] : null;
-            var result = property is null ? FormResult.Cancelled : Read(property.PropertyType, f.Name, f, false, source);
+            var (source, encoding) = Hints(node.Annotations, f.Name);
+            var result = property is null ? FormResult.Cancelled : Read(property.PropertyType, f.Name, f, false, source, encoding);
             if (result.Ok) acc.Values[f.Name] = result.Value;
             return (acc.Values, result.Ok);
         });

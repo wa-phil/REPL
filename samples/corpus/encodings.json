@@ -1,0 +1,12 @@
+{
+  "nouns": ["Loader"],
+  "records": [ { "name": "Settings", "fields": [
+    { "name": "Home", "type": "string" }, { "name": "Tags", "type": "string?" }, { "name": "Limits", "type": "string" } ] } ],
+  "annotations": { "Settings": ["encoding:Home=path(dir)", "encoding:Tags=list(code, sep=',')", "encoding:Limits=map(code,int)", "tag:input"] },
+  "verbs": [
+    { "name": "Open", "on": "Loader",
+      "annotations": ["encoding:file=path(file, *.json)", "encoding:more=list(path(assembly))", "encoding:note=text"],
+      "inputs": [ { "name": "file", "type": "string" }, { "name": "more", "type": "string?" }, { "name": "note", "type": "string" } ],
+      "outputs": [ { "name": "result", "type": "string", "returns": true } ] }
+  ]
+}

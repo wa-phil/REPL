@@ -33,7 +33,7 @@ public sealed class TypeGraphNode : IEquatable<TypeGraphNode>
         Kind = kind;
         InEdges = inEdges?.ToArray() ?? [];
         OutEdges = outEdges?.ToArray() ?? [];
-        Annotations = (annotations ?? []).Distinct().OrderBy(a => a, StringComparer.Ordinal).ToArray();
+        Annotations = AnnotationText.Canonical(annotations);
         Fields = (fields ?? []).ToArray();
         Values = (values ?? []).ToArray();
         Verbs = (verbs ?? []).ToArray();

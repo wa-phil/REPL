@@ -11,11 +11,13 @@
       "aliases": [],
       "annotations": [
         "command",
+        "encoding:nameSpace=text",
+        "encoding:parts=list(code,sep=\u0027,\u0027)",
         "flow-tail:author"
       ],
       "inputs": [
         {
-          "name": "ns",
+          "name": "nameSpace",
           "type": "string",
           "returns": false,
           "out": false
@@ -57,8 +59,8 @@
       "aliases": [],
       "annotations": [
         "command",
-        "flow-tail:diff",
-        "suggest:grammar=files:*.json"
+        "encoding:grammar=path(file,*.json)",
+        "flow-tail:diff"
       ],
       "inputs": [
         {
@@ -148,9 +150,9 @@
       "aliases": [],
       "annotations": [
         "command",
+        "encoding:path=path(file,*.json)",
         "flow-start:author",
-        "flow-start:build",
-        "suggest:path=files:*.json"
+        "flow-start:build"
       ],
       "inputs": [
         {
@@ -175,11 +177,12 @@
       "aliases": [],
       "annotations": [
         "command",
+        "encoding:assembly=path(assembly)",
+        "encoding:ns=text",
+        "encoding:references=list(path(assembly))",
         "flow-start:check",
         "flow-start:diff",
-        "flow-start:extract",
-        "suggest:assembly=assemblies",
-        "suggest:references=assemblies"
+        "flow-start:extract"
       ],
       "inputs": [
         {
@@ -228,7 +231,6 @@
         {
           "name": "Disable",
           "type": "string?",
-          "regex": "^([A-Za-z][A-Za-z0-9]*)?(;[A-Za-z][A-Za-z0-9]*)*$",
           "mutable": false
         }
       ]
@@ -297,8 +299,9 @@
   "externals": [],
   "annotations": {
     "CheckOptions": [
-      "suggest:Rules=files:*.json",
-      "suggest:Spec=files:*.json",
+      "encoding:Disable=list(code)",
+      "encoding:Rules=list(path(file,*.json))",
+      "encoding:Spec=path(file,*.json)",
       "tag:input"
     ],
     "Workbench": [

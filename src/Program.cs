@@ -73,7 +73,7 @@ class Program
 
     static int ValidateCommand()
     {
-        var options = new CheckOptions(grammar, string.Join(";", ruleFiles), string.Join(";", disabledCodes));
+        var options = CheckOptions.Of(grammar, ruleFiles, disabledCodes);
         var rules = options.BuildRuleSet();
         if (listRules)
         {

@@ -63,14 +63,15 @@ public sealed class SelfHostingTests : IDisposable
     }
 
     [Fact]
-    public void TheBuildFlow_HasARealInterstitialNode_AndTheSingletonAndRegexRulesAreExercised()
+    public void TheBuildFlow_HasARealInterstitialNode_AndTheSingletonAndEncodingRulesAreExercised()
     {
         var graph = ReflectionGraphBuilder.Build(typeof(Workbench).Assembly);
         var build = Assert.Single(FlowAnalysis.Analyze(graph), f => f.Name == "build");
 
         Assert.Equal(new[] { "Workbench", "GrammaticalFile", "TypeGraph" }, Assert.Single(build.Paths).Nodes);
         Assert.Contains("state:singleton", graph.NodeByName("Workbench")!.Annotations);
-        Assert.Matches("Disable", string.Join(",", graph.NodeByName("CheckOptions")!.Fields.Where(f => f.Regex is not null).Select(f => f.Name)));
+        Assert.Contains("encoding:Disable=list(code)", graph.NodeByName("CheckOptions")!.Annotations);
+        Assert.Contains("encoding:Rules=list(path(file,*.json))", graph.NodeByName("CheckOptions")!.Annotations);
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public sealed class SelfHostingTests : IDisposable
         var result = forms.Read(typeof(CheckOptions), "options");
 
         Assert.Equal(new CheckOptions(null, null, "ORG1;ORG2"), result.Value);
-        Assert.Contains("'bad code!' does not match", output.ToString());
+        Assert.Contains("'bad code!' is not a valid code", output.ToString());
     }
 
     [Fact]

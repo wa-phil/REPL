@@ -14,17 +14,17 @@ public sealed class Workbench : IDisposable
 
     /// <summary>Reads an assembly's type graph without running it. Dependencies are searched beside it and in <paramref name="references"/> (`;`-separated).</summary>
     [Command, FlowStart("check"), FlowStart("diff"), FlowStart("extract")]
-    public TypeGraph Reflect([Suggest("assemblies")] string assembly, string? ns, [Suggest("assemblies")] string? references)
+    public TypeGraph Reflect([Encoding("path(assembly)")] string assembly, [Encoding("text")] string? ns, [Encoding("list(path(assembly))")] string? references)
     {
         if (string.IsNullOrWhiteSpace(assembly)) throw new ArgumentException("no assembly given: choose one of the loaded assemblies, or type a path to a .dll");
         if (!File.Exists(assembly)) throw new FileNotFoundException($"assembly not found: {assembly}", assembly);
-        var inspector = AssemblyInspector.Open(assembly, (references ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries));
+        var inspector = AssemblyInspector.Open(assembly, Encodings.DecodeList("list(path(assembly))", references));
         _open.Add(inspector);
         return ReflectionGraphBuilder.Build(inspector.Assembly, string.IsNullOrEmpty(ns) ? null : ns).WithSource(inspector.Assembly);
     }
 
     [Command, FlowStart("author"), FlowStart("build")]
-    public GrammaticalFile LoadGrammar([Suggest("files:*.json")] string path) =>
+    public GrammaticalFile LoadGrammar([Encoding("path(file,*.json)")] string path) =>
         string.IsNullOrWhiteSpace(path) ? throw new ArgumentException("no grammar given: choose a .json file, or type its path")
         : File.Exists(path) ? GrammaticalFile.Deserialize(File.ReadAllText(path)) : throw new FileNotFoundException($"grammar not found: {path}", path);
 

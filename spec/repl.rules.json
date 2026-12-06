@@ -1,28 +1,26 @@
 {
   "rules": [
     {
-      "id": "self.path-params",
+      "id": "self.string-params",
       "code": "SELF001",
       "kind": "require-annotation",
       "select": "params",
       "type": "string",
-      "nameMatches": "(?i)(path|file|assembly|grammar|spec|rules|references)",
-      "require": "suggest:{name}=*",
-      "description": "String parameters whose names look like paths must declare a source with [Suggest].",
-      "message": "{where}: a path-like input must say where its values come from; add [Suggest(\"assemblies\")] or [Suggest(\"files:*.json\")] to the parameter ({detail})"
+      "require": "encoding:{name}=*",
+      "description": "Every string input must declare how it encodes data with [Encoding] (text, path, list of ...).",
+      "message": "{where}: a string input must say what it encodes; add [Encoding(\"text\")], [Encoding(\"path(file,*.json)\")], [Encoding(\"list(code)\")] ... ({detail})"
     },
     {
-      "id": "self.path-fields",
+      "id": "self.string-fields",
       "code": "SELF002",
       "kind": "require-annotation",
       "select": "fields",
       "nodeKind": "record",
       "when": "tag:input",
       "type": "string",
-      "nameMatches": "(?i)(path|file|assembly|grammar|spec|rules|references)",
-      "require": "suggest:{name}=*",
-      "description": "String fields of records tagged [Tag(\"input\")] whose names look like paths must declare a source.",
-      "message": "{where}: a path-like field must say where its values come from; add [property: Suggest(\"files:*.json\")] to it ({detail})"
+      "require": "encoding:{name}=*",
+      "description": "String fields of records tagged [Tag(\"input\")] must declare how they encode data with [Encoding].",
+      "message": "{where}: a string field of an input record must say what it encodes; add [property: Encoding(...)] to it ({detail})"
     }
   ]
 }

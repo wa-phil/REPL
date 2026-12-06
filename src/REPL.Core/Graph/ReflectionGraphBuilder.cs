@@ -99,7 +99,15 @@ public static class ReflectionGraphBuilder
     private static IEnumerable<string> FieldSuggestions(Type type) =>
         KindOf(type) != TypeGraphKind.Record ? []
             : type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .SelectMany(p => Named(p.GetCustomAttributesData(), "Suggest").SelectMany(StringArgs).Select(s => $"suggest:{p.Name}={s}"));
+                .SelectMany(p => InputAnnotations(p.GetCustomAttributesData(), p.Name));
+
+    // [Suggest] and [Encoding] on a parameter or property become `suggest:Name=...` / `encoding:Name=...` annotations on the verb or record.
+    private static IEnumerable<string> InputAnnotations(IEnumerable<CustomAttributeData> attributes, string name)
+    {
+        var all = attributes.ToArray();
+        return Named(all, "Suggest").SelectMany(StringArgs).Select(s => $"suggest:{name}={s}")
+            .Concat(Named(all, "Encoding").SelectMany(StringArgs).Select(s => $"encoding:{name}={s}"));
+    }
 
     private static IEnumerable<TypeGraphField> Fields(Type type) =>
         KindOf(type) != TypeGraphKind.Record
@@ -143,7 +151,7 @@ public static class ReflectionGraphBuilder
             method.ReturnType.FullName == "System.Void" ? null : NullableNames.OfReturn(method),
             Named(attrs, "Verb").SelectMany(StringArgs),
             Annotations(attrs).Concat(method.IsStatic ? ["static"] : [])
-                .Concat(method.GetParameters().SelectMany(p => Named(p.GetCustomAttributesData(), "Suggest").SelectMany(StringArgs).Select(s => $"suggest:{p.Name}={s}"))));
+                .Concat(method.GetParameters().SelectMany(p => InputAnnotations(p.GetCustomAttributesData(), p.Name ?? ""))));
     }
 
     private static IEnumerable<CustomAttributeData> Named(IEnumerable<CustomAttributeData> attrs, string name) =>
