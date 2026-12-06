@@ -337,9 +337,13 @@ uses to generate its implementation.
   separator survives. REPL's own `references`, `Rules`, `Disable` and `--emit` use the codec instead of `Split(';')`.
 - **Rules.** `SELF001/002` now require `encoding:{name}=*` of path-like strings. New built-in codes: `REPL0304` an encoding that does not parse,
   `REPL0305` an encoding on a non-string input; the grammar validator checks the same.
-- **Command-line spec.** The option set stays the parser; a shared, dependency-free `OptionSetDescriber` (next to the vendored Mono.Options) combines it with
-  declared metadata (modes, which options apply to which mode, value names, repeatability, exit codes, examples) into `commands.json`. `REPL commands`
-  prints it; `docs/commands.json` is checked in and a test fails on drift.
+- **Command-line spec, by reflection.** `commands.json` is generated from how Mono.Options is *used*, not from a second hand-kept table. A shared,
+  dependency-free `OptionSetDescriber` (next to the vendored Mono.Options) reflects over the live `OptionSet` (names, short/long switches, value kind,
+  description from each `Option`) and over the program's code: the IL of each option's handler shows which static field it writes (and `List.Add` marks it
+  repeatable); the IL of each mode method (`[CliMode("name", "summary")]`, followed through the methods it calls) shows which of those fields it reads, which
+  is exactly which options that mode accepts. A field's `[Encoding]` attribute gives the value's type (a path to a file, a directory...), tying this to the
+  encoding spec. Only prose (mode summaries, synopses, examples, exit codes) is declared. `REPL commands` prints the JSON; `docs/commands.json` is checked in
+  and a test fails on drift, and another fails if any option reaches no mode.
 - **`tools/CommandDocs`.** Spec first: `tools/CommandDocs/spec/commanddocs.json` is a grammar of the tool (`CommandCatalog`, `ModeDoc`, `OptionDoc`, `Catalog.Load`,
   `CommandCatalog.RenderMarkdown`). `REPL generate --emit types,partial` produces the types with *partial verb declarations*, so an unimplemented verb is a
   C# compile error (incomplete implementation caught by the compiler as well as by REPL0100); hand-written code implements them; `Program` uses Mono.Options
