@@ -448,7 +448,19 @@ similar; (4) REPL should support async patterns.
 Steps 22 and 23 done. Encodings: `base64`, `base64url`, `hex`, `percent` transports with `utf8`/`utf16`/`utf16be`/`ascii`/`latin1` payloads, strict decoding, the RFC 4648 vectors and
 seeded round trips for every transport and charset. Async: every return shape awaited (streams item by item), `CancellationToken` and `IProgress<T>` supplied not prompted, cooperative Ctrl-C
 proved on a pseudo-terminal (the session survives, a verb without a token still ends the process), async shapes through graph, generator and both dispatchers, and a `require-param`
-rule template (`SELF005` for REPL itself). Found on the way: `base64` did not parse because the spec grammar's kind pattern excluded digits; `DecodeList` returned nothing for transport items
+rule template (REPL0600, built in). Found on the way: `base64` did not parse because the spec grammar's kind pattern excluded digits; `DecodeList` returned nothing for transport items
 (it now returns the elements without decoding payloads). Limits: no background execution or `await` across verbs; REPL's own terminal loop is synchronous. Step 24 (distribution) is a decision
 record awaiting the user.
+
+## Phase 8: distribution decision taken (private feed + template pack)
+
+Decision (owner): REPL is consumed as the `REPL.SDK` package from a **private feed** (a folder feed by default; never nuget.org), and new projects start from a **`REPL.Templates`** template pack. Forks stay
+an experiment path. Also: MIT licence, an up-to-date root README, and an agent-readable guide.
+
+| Step | Deliverable | Gate |
+|------|-------------|------|
+| 25 | `LICENSE.txt` (MIT) and package metadata (licence, readme, `AGENTS.md` inside the package) | `dotnet pack` output lists LICENSE and the guide |
+| 26 | `scripts/publish-feed.sh`: pack `REPL.SDK` and `REPL.Templates` into a feed folder (`REPL_FEED`, default `~/.repl/feed`) | script run in a clean temp feed; packages present |
+| 27 | `templates/` pack: `dotnet new repl-app` scaffolds a project that references the package, with `nuget.config` for the feed, a sample node, `AGENTS.md` | test: install the template from the feed, scaffold, build green, `REPL validate` runs |
+| 28 | Root `README.md` rewritten to match the implementation and say how to consume REPL; root `AGENTS.md` (what the package is, where, how to get and configure it); `docs/distribution.md` records the decision | link and command check against `--help`; docs index updated |
 
