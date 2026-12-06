@@ -31,6 +31,10 @@ public sealed class GrammarVerb
             .OrderBy(x => x.Param.Position ?? int.MaxValue)
             .ToArray();
 
+    /// <summary>The graph signature of this verb: name plus ordered, normalised parameter types (outs prefixed <c>out</c>).</summary>
+    public string Signature() =>
+        $"{Name}({string.Join(",", OrderedParameters().Select(x => (x.IsOut ? "out " : "") + TypeNames.Normalize(x.Param.Type)))})";
+
     /// <summary>Input parameters flowing into the verb.</summary>
     [JsonPropertyName("inputs")]
     public GrammarParameter[] Inputs { get; set; } = [];

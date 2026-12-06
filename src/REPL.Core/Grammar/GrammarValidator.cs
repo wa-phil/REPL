@@ -48,8 +48,7 @@ public static class GrammarValidator
         names.GroupBy(n => n).Where(x => x.Count() > 1)
             .Select(x => $"{where}: {what} '{x.Key}' is declared more than once");
 
-    private static string Sig(GrammarVerb v) =>
-        $"{v.Name}({string.Join(",", v.OrderedParameters().Select(x => (x.IsOut ? "out " : "") + TypeNames.Normalize(x.Param.Type)))})";
+    private static string Sig(GrammarVerb v) => v.Signature();
 
     private static IEnumerable<string> ValidateVerb(
         GrammarVerb v, HashSet<string> known, HashSet<string> enums,
