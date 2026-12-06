@@ -204,3 +204,39 @@ terminal redraws only its last row.
 | 11 | `REPL interactive` session + CLI | scripted full sessions; piped-stdin fallback; pty smoke test with arrow/tab keys |
 | 12 | Flow CRUD in `inspect` | add/update/remove/show round-trips on the grammar file; errors for unknown endpoints; assembly status |
 | 13 | Nullable reference annotations | extract-then-diff clean for `string?`, `List<string?>`, `Foo?[]`; oracle corpus with nullable grammars; docs updated |
+
+# Phase 3: interactive by default, assemblies from the file system, self-hosting, extensible rules
+
+Feedback that started this phase: (1) interactive should be REPL's default mode; (2) assemblies should be addable from the current
+working directory, with the file system as the menu; (3) REPL is now rich enough to be pointed at itself, so it should validate
+itself; (4) validations should be extensible generically.
+
+## Design decisions
+
+- **Rules are data and plugins, not a hard-coded list.** `IRule` (id, description, codes, `Check(RuleContext)`) and a `RuleSet`
+  registry; the four built-in validators become rules in `RuleSet.Default`. Three ways to extend, all feeding the same set:
+  code plugins (any assembly that references the tool and holds `IRule` classes), declarative JSON rules (templates: `name-pattern`,
+  `require-annotation`, `forbid-type`, `max-parameters`, no code), and in-process `RuleSet.With`. `--disable CODE` turns rules off;
+  `--list-rules` and the `rules` built-in print the catalog. Plugins execute code during validation, so they are opt-in (`--rules`,
+  `-p:ReplRules=`), never discovered implicitly.
+- **A session is a workspace of programs.** Each loaded assembly is a self-contained `Program` (model, dispatcher, state store, forms,
+  flows, command index); the session routes words across programs, asks which one on ambiguity, and aggregates the built-ins.
+  `load` opens a file-system menu rooted at the working directory (`..`, sub-directories, `*.dll`; Enter descends or loads, Esc cancels);
+  `load <path>`, `assemblies`, `unload <name>` are the scriptable forms.
+- **Interactive is the default mode.** `REPL` with no mode, or with only `--assembly`/`--history`, starts a session (empty when no
+  assembly is given); usage moves to `help`/`--help`. An unknown mode is still an error.
+- **Self-hosting.** REPL describes itself with its own attributes: a small domain facade (`Workbench` plus verbs on `TypeGraph`,
+  `GrammaticalFile`, and record results `Violation`, `DiffEntry`, `GeneratedFile`) whose flows (`check`, `diff`, `author`) are real
+  flows. Gates: `REPL validate` passes on `REPL.dll` (also run as a post-build step on every build of the tool), a checked-in spec
+  `spec/repl.json` equals a fresh extraction (self-diff), and a piped `REPL interactive --assembly REPL.dll` session reflects and
+  validates another assembly using REPL's own commands. Large values print through `ToString()` when a type defines one, so a graph shows as
+  `TypeGraph(12 nodes)`, not a dump.
+
+## Steps and gates
+
+| Step | Deliverable | Gate |
+|------|-------------|------|
+| 14 | `IRule`/`RuleSet`, built-ins as rules, JSON rule templates, plugin assemblies, `--rules/--disable/--list-rules`, MSBuild props | every built-in code still golden-tested; a plugin assembly and a JSON rule each fail a build with their own text; disabling works |
+| 15 | Multi-assembly workspace, file-system menu, `load/unload/assemblies/rules` | two assemblies in one session; menu navigation by scripted keys and by numbered choices; ambiguity across assemblies |
+| 16 | Interactive as the default mode | no-arg and `--assembly`-only start sessions; usage via `help`; existing CLI contracts unchanged |
+| 17 | Self-hosting facade, self-spec, self-validate build step, ToString printing | the three self-hosting gates above, plus a rule that breaks REPL's own build when its self-description drifts |
