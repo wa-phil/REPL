@@ -186,7 +186,7 @@
       "takesValue": "required",
       "valueName": "assembly",
       "encoding": "path(assembly)",
-      "description": "A compiled assembly. An interactive session accepts several and loads each.",
+      "description": "A compiled assembly.",
       "modes": [
         "validate",
         "interactive",
@@ -239,7 +239,7 @@
       "takesValue": "required",
       "valueName": "text",
       "encoding": "text",
-      "description": "A flow head: `Type` or `Type.Verb`. Repeatable.",
+      "description": "A flow head: `Type` or `Type.Verb`.",
       "modes": [
         "inspect"
       ],
@@ -254,7 +254,7 @@
       "takesValue": "required",
       "valueName": "text",
       "encoding": "text",
-      "description": "A flow tail: `Type` or `Type.Verb`. Repeatable.",
+      "description": "A flow tail: `Type` or `Type.Verb`.",
       "modes": [
         "inspect"
       ],
@@ -282,7 +282,7 @@
       "takesValue": "required",
       "valueName": "file",
       "encoding": "path(file)",
-      "description": "A rule file: `.json` templates, or an assembly with IRule classes. Repeatable.",
+      "description": "A rule file: `.json` templates, or an assembly with IRule classes.",
       "modes": [
         "validate"
       ],
@@ -297,7 +297,7 @@
       "takesValue": "required",
       "valueName": "code",
       "encoding": "code",
-      "description": "A rule code to switch off. Repeatable; an unknown code is an error.",
+      "description": "A rule code to switch off; an unknown code is an error.",
       "modes": [
         "validate"
       ],
