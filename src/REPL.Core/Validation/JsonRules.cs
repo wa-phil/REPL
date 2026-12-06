@@ -110,7 +110,8 @@ public static class JsonRules
     private static (Func<TypeGraph, IEnumerable<(string, string)>>?, string, string[]) RequireAnnotation(JsonElement e, string where)
     {
         var select = Str(e, "select");
-        var require = Str(e, "require");
+        var requireAny = e.TryGetProperty("requireAny", out var any) && any.ValueKind == JsonValueKind.Array ? any.EnumerateArray().Select(x => x.GetString()!).ToArray() : null;
+        var require = Str(e, "require") ?? (requireAny is { Length: > 0 } ? string.Join(" | ", requireAny) : null);
         var when = Str(e, "when");
         var kind = Str(e, "nodeKind");
         var nameMatches = Str(e, "nameMatches");
@@ -119,7 +120,8 @@ public static class JsonRules
         var problems = new[]
         {
             select is null || !Selections.Contains(select) ? $"{where}: \"select\" must be one of {string.Join(", ", Selections)}" : null,
-            require is null ? $"{where}: missing \"require\"" : null,
+            require is null ? $"{where}: missing \"require\" (or \"requireAny\", a non-empty array)" : null,
+            Str(e, "require") is not null && requireAny is not null ? $"{where}: give \"require\" or \"requireAny\", not both" : null,
             nameMatches is not null && !IsRegex(nameMatches) ? $"{where}: \"nameMatches\" is not a valid regular expression" : null,
             (nameMatches is not null || type is not null) && !inputs ? $"{where}: \"nameMatches\" and \"type\" apply only to params and fields" : null,
         }.OfType<string>().ToArray();
@@ -128,8 +130,8 @@ public static class JsonRules
         static string Fill(string text, string name) => text.Replace("{name}", name);
         return (g => Select(g, select!, kind)
                 .Where(i => (names is null || names.IsMatch(i.Name)) && (type is null || (i.Type is not null && TypeNames.Identity(i.Type) == type)))
-                .Where(i => (when is null || Has(i.Annotations, Fill(when, i.Name))) && !Has(i.Annotations, Fill(require!, i.Name)))
-                .Select(i => (i.Where, $"requires annotation '{Fill(require!, i.Name)}'")),
+                .Where(i => (when is null || Has(i.Annotations, Fill(when, i.Name))) && !(requireAny ?? [require!]).Any(r => Has(i.Annotations, Fill(r, i.Name))))
+                .Select(i => (i.Where, $"requires annotation '{string.Join("' or '", (requireAny ?? [require!]).Select(r => Fill(r, i.Name)))}'")),
             $"{select} {(nameMatches is null ? "" : $"named {nameMatches} ")}{(when is null ? "" : $"with '{when}' ")}require annotation '{require}'", []);
     }
 

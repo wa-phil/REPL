@@ -270,4 +270,35 @@ public sealed class SuggestionTests : IDisposable
         Assert.Contains(errors, e => e.Contains("\"nameMatches\" is not a valid regular expression"));
         Assert.Contains(errors, e => e.Contains("\"select\" must be one of nodes, verbs, params, fields"));
     }
+
+    [Fact]
+    public void ThePathRule_RequiresAPathEncoding_NotJustAnyEncoding()
+    {
+        string Run(string annotation, string name = "path") => ProcessRunner.Dotnet(
+            [Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--rules", Rules, "--assembly",
+             Subject($"using REPL.Attributes; namespace P; [Node] public sealed class T {{ [Verb] public string Load({annotation} string {name}) => {name}; }}")]).Err;
+
+        Assert.Contains("SELF003: T.Load(string) 'path'", Run("[Encoding(\"text\")]"));
+        Assert.Contains("requires annotation 'encoding:path=path(*' or 'encoding:path=list(path(*'", Run("[Encoding(\"text\")]"));
+        Assert.DoesNotContain("SELF003", Run("[Encoding(\"path(file)\")]"));
+        Assert.DoesNotContain("SELF003", Run("[Encoding(\"list(path(assembly))\")]"));
+        Assert.DoesNotContain("SELF003", Run("[Encoding(\"text\")]", "label"));
+    }
+
+    [Fact]
+    public void ThePathRule_AppliesToInputRecordFieldsToo()
+    {
+        var subject = Subject("using REPL.Attributes; namespace P; [Node, Tag(\"input\")] public sealed record In([property: Encoding(\"text\")] string Spec, [property: Encoding(\"path(file)\")] string Rules);");
+
+        var result = ProcessRunner.Dotnet([Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "validate", "--rules", Rules, "--assembly", subject]);
+
+        Assert.Equal(1, result.Code);
+        Assert.Contains("SELF004: In.Spec", result.Err);
+        Assert.DoesNotContain("SELF004: In.Rules", result.Err);
+    }
+
+    [Fact]
+    public void RequireAny_IsValidated_AndExclusiveWithRequire() =>
+        Assert.Contains("not both", Assert.Throws<RuleConfigurationException>(() => JsonRules.Parse(
+            """{ "rules": [ { "id": "a", "code": "A1", "kind": "require-annotation", "select": "params", "require": "x", "requireAny": ["y"] } ] }""")).Errors.Single());
 }

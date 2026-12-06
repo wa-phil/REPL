@@ -21,6 +21,36 @@
       "require": "encoding:{name}=*",
       "description": "String fields of records tagged [Tag(\"input\")] must declare how they encode data with [Encoding].",
       "message": "{where}: a string field of an input record must say what it encodes; add [property: Encoding(...)] to it ({detail})"
+    },
+    {
+      "id": "self.path-params",
+      "code": "SELF003",
+      "kind": "require-annotation",
+      "select": "params",
+      "type": "string",
+      "nameMatches": "(?i)(path|file|assembly|grammar|spec|rules|references)",
+      "requireAny": [
+        "encoding:{name}=path(*",
+        "encoding:{name}=list(path(*"
+      ],
+      "description": "A string input whose name looks like a path must be encoded as a path (or a list of paths), not as text.",
+      "message": "{where}: this input is named like a path, so it must be encoded as one; use [Encoding(\"path(file)\")], [Encoding(\"path(assembly)\")] or [Encoding(\"list(path(...))\")] ({detail})"
+    },
+    {
+      "id": "self.path-fields",
+      "code": "SELF004",
+      "kind": "require-annotation",
+      "select": "fields",
+      "nodeKind": "record",
+      "when": "tag:input",
+      "type": "string",
+      "nameMatches": "(?i)(path|file|assembly|grammar|spec|rules|references)",
+      "requireAny": [
+        "encoding:{name}=path(*",
+        "encoding:{name}=list(path(*"
+      ],
+      "description": "A string field of an input record whose name looks like a path must be encoded as a path (or a list of paths).",
+      "message": "{where}: this field is named like a path, so it must be encoded as one ({detail})"
     }
   ]
 }
