@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace REPL.Tests;
 
 /// <summary>End-to-end CLI checks: exit codes and output for the grammar, extract and diff modes.</summary>
@@ -11,16 +9,8 @@ public sealed class CliTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private static (int Code, string Out, string Err) Run(params string[] args)
-    {
-        var info = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
-        new[] { Path.Combine(AppContext.BaseDirectory, "REPL.dll") }.Concat(args).ToList().ForEach(info.ArgumentList.Add);
-        using var p = Process.Start(info)!;
-        var err = p.StandardError.ReadToEndAsync();
-        var output = p.StandardOutput.ReadToEnd();
-        p.WaitForExit(60_000);
-        return (p.ExitCode, output, err.Result);
-    }
+    private static (int Code, string Out, string Err) Run(params string[] args) =>
+        ProcessRunner.Dotnet(args.Prepend(Path.Combine(AppContext.BaseDirectory, "REPL.dll")));
 
     private string TestAssembly => Path.Combine(AppContext.BaseDirectory, "REPL.Tests.dll");
 
@@ -53,6 +43,15 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, code);
         Assert.Contains("namespace Demo;", File.ReadAllText(Path.Combine(_dir, "User.g.cs")));
         Assert.True(File.Exists(Path.Combine(_dir, "Catalog.g.cs")));
+    }
+
+    [Fact]
+    public void Generate_EmitDispatcherOnly_WritesJustTheDispatcher()
+    {
+        var (code, _, _) = Run("generate", "--grammar", Path.Combine(Samples, "login.json"), "--out", _dir, "--emit", "dispatcher");
+
+        Assert.Equal(0, code);
+        Assert.Equal(new[] { "Dispatcher.g.cs" }, Directory.GetFiles(_dir).Select(Path.GetFileName));
     }
 
     [Fact]

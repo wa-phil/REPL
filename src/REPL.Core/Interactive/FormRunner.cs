@@ -32,7 +32,7 @@ public sealed class FormRunner(IPrompter prompter, FormContext context)
         : type.IsEnum ? ReadChoice(type, label, Enum.GetNames(type), type.IsDefined(typeof(FlagsAttribute), false))
         : IsScalar(type) ? ReadScalar(type, label, field)
         : ElementType(type) is { } element ? ReadCollection(type, element, label)
-        : context.Graph.NodeByName(type.Name) is { Kind: TypeGraphKind.Record } node ? ReadRecord(type, node)
+        : context.Graph.NodeByName(type.Name) is { Kind: TypeGraphKind.Record } node ? ReadRecord(type, node, label)
         : Unsupported(type);
 
     private static bool IsScalar(Type t) => t == typeof(string) || t.IsPrimitive || HasTryParse(t);
@@ -121,8 +121,9 @@ public sealed class FormRunner(IPrompter prompter, FormContext context)
         return item.Ok ? state with { Items = [.. state.Items, item.Value] } : state with { Done = true, Cancelled = true };
     }
 
-    private FormResult ReadRecord(Type type, TypeGraphNode node)
+    private FormResult ReadRecord(Type type, TypeGraphNode node, string label)
     {
+        prompter.Print($"{label} ({node.Name}):");
         var read = node.Fields.Aggregate((Values: new Dictionary<string, object?>(), Ok: true), (acc, f) =>
         {
             if (!acc.Ok) return acc;

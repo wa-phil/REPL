@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace REPL.Tests;
 
 /// <summary>
@@ -37,13 +35,8 @@ public sealed class ConsumerBuildFixture : IDisposable
 
     public static (int Code, string Output) Run(string workingDirectory, params string[] args)
     {
-        var info = new ProcessStartInfo("dotnet") { WorkingDirectory = workingDirectory, RedirectStandardOutput = true, RedirectStandardError = true };
-        args.ToList().ForEach(info.ArgumentList.Add);
-        using var p = Process.Start(info)!;
-        var err = p.StandardError.ReadToEndAsync();
-        var output = p.StandardOutput.ReadToEnd();
-        p.WaitForExit(280_000);
-        return (p.ExitCode, output + err.Result);
+        var (code, output, error) = ProcessRunner.Dotnet(args, workingDirectory: workingDirectory, timeoutMs: 280_000);
+        return (code, output + error);
     }
 
     public void Dispose() => Directory.Delete(Root, recursive: true);
@@ -85,5 +78,19 @@ public sealed class ConsumerBuildTests(ConsumerBuildFixture fixture) : IClassFix
 
         Assert.NotEqual(0, code);
         Assert.Contains("error REPL0100: flow 'signin': incomplete implementation; missing, head to tail: method Session.Close(), type Done", output);
+    }
+
+    [Fact]
+    public void PackedConsumer_RunsThroughInteractiveWithPipedStdin()
+    {
+        Assert.Equal(0, fixture.BuildConsumer(broken: false).Code);
+        var dll = Path.Combine(fixture.Root, "clean", "bin", "Debug", "net10.0", "Consumer.dll");
+
+        var (code, output, error) = ProcessRunner.Dotnet(
+            [Path.Combine(AppContext.BaseDirectory, "REPL.dll"), "interactive", "--assembly", dll],
+            "account login\nann\nsecret\nquit\n");
+
+        Assert.True(code == 0, output + error);
+        Assert.True(output.Contains("credentials (Credentials):") && output.Contains("User (string)") && output.Contains("Session"), output);
     }
 }

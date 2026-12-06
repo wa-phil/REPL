@@ -26,10 +26,12 @@ public static class ValueFormatter
             Lines(x.item, indent + "  ").Select((l, n) => n == 0 ? $"{indent}[{x.i}] {l.TrimStart()}" : l))
             .DefaultIfEmpty(indent + "(empty)");
 
-    private static IEnumerable<string> Properties(object value, string indent) =>
-        value.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
-            .Where(p => p.GetIndexParameters().Length == 0 && p.Name != "EqualityContract")
-            .SelectMany(p => Field(p.Name, p.GetValue(value), indent));
+    private static IEnumerable<string> Properties(object value, string indent)
+    {
+        var properties = value.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+            .Where(p => p.GetIndexParameters().Length == 0 && p.Name != "EqualityContract").ToArray();
+        return properties.Length == 0 ? [indent + value.GetType().Name] : properties.SelectMany(p => Field(p.Name, p.GetValue(value), indent));
+    }
 
     private static IEnumerable<string> Field(string name, object? value, string indent)
     {

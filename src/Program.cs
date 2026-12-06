@@ -1,5 +1,5 @@
 ﻿// REPL SDK — single multi-mode executable. Modes: grammar, diff, generate, validate, inspect
-// (implemented) and interactive (stub; terminal UI is deferred).
+// and interactive (all implemented).
 //
 // All command-line parsing is delegated to the vendored Mono.Options library
 // (MonoOptions/Mono.Options.cs at the repo root): the first leftover (non-option) argument
@@ -22,6 +22,8 @@ class Program
     static string? outPath;
     static string? ns;
     static string? references;
+    static string? emit;
+    static string? historyFile;
 
     static string Version()
     {
@@ -83,13 +85,29 @@ class Program
         return violations.Count == 0 ? 0 : 1;
     }
 
+    static GenerateParts EmitParts() =>
+        string.IsNullOrEmpty(emit) ? GenerateParts.All
+        : emit.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => Enum.Parse<GenerateParts>(p, ignoreCase: true)).Aggregate((GenerateParts)0, (a, b) => a | b);
+
+    static int InteractiveCommand()
+    {
+        if (string.IsNullOrEmpty(assembly) || !File.Exists(assembly)) return Fail("interactive requires an existing --assembly <dll>.");
+        var loaded = RuntimeLoader.Load(assembly);
+        var model = new RuntimeModel(loaded, ReflectionGraphBuilder.Build(loaded, ns));
+        var rich = !Console.IsInputRedirected && !Console.IsOutputRedirected;
+        IPrompter prompter = rich ? new TerminalPrompter(new ConsoleTerminal()) : new PlainPrompter(Console.In, Console.Out);
+        var history = string.IsNullOrEmpty(historyFile) ? new History() : History.Load(historyFile);
+        return new Session(model, RuntimeLoader.Dispatcher(model), prompter, history).Run();
+    }
+
     static int GenerateCommand()
     {
         if (string.IsNullOrEmpty(grammar) || !File.Exists(grammar) || string.IsNullOrEmpty(outPath))
             return Fail("generate requires an existing --grammar <file> and --out <directory>.");
         try
         {
-            var files = CodeGenerator.Generate(GrammaticalFile.Deserialize(File.ReadAllText(grammar)), ns ?? "Generated");
+            var files = CodeGenerator.Generate(GrammaticalFile.Deserialize(File.ReadAllText(grammar)), ns ?? "Generated", EmitParts());
             Directory.CreateDirectory(outPath);
             files.ToList().ForEach(f => File.WriteAllText(Path.Combine(outPath, f.Name), f.Content));
             Console.WriteLine($"REPL generate: wrote {files.Count} file(s) to {outPath}");
@@ -219,6 +237,8 @@ class Program
             { "assembly|a=", "Path to the compiled assembly.", v => assembly = v },
             { "out|o=", "Output path (file or directory).", v => outPath = v },
             { "references|r=", "Semicolon-separated extra dependency assemblies (with --assembly).", v => references = v },
+            { "emit=", "With generate: comma-separated parts to emit: types, catalog, dispatcher (default all).", v => emit = v },
+            { "history=", "With interactive: file that persists command history.", v => historyFile = v },
             { "namespace|n=", "Only include [Node] types in this namespace (with --assembly).", v => ns = v },
         };
 
@@ -242,8 +262,7 @@ class Program
             case "validate":
                 return ValidateCommand();
             case "interactive":
-                Stub("interactive", "M7", $"--graph {graph} --assembly {assembly}");
-                break;
+                return InteractiveCommand();
             case "inspect":
                 return InspectCommand();
             case null:
