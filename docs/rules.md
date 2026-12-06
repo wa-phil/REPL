@@ -14,6 +14,7 @@ prints the catalog.
      { "id": "no-object",    "code": "ORG003", "kind": "forbid-type", "types": ["object"] },
      { "id": "narrow",       "code": "ORG004", "kind": "max-parameters", "max": 4, "message": "{where} is too wide ({detail})" } ] }
    ```
+   `require-param` (a verb whose return type matches `returnsMatch` must take a parameter of type `paramType`) expresses policies such as "async verbs take a `CancellationToken`" (see [async.md](async.md)).
    `name-pattern` targets: `node verb field param enum-value` (optional `nodeKind`: noun, record, enum). `require-annotation` selects `nodes`,
    `verbs`, `params` (a verb's inputs) or `fields` (record fields), optionally `when` another annotation is present (a record's tags apply to its
    fields); a trailing `*` matches a prefix (`tag:*`). For `params` and `fields`, `nameMatches` (regex) and `type` (e.g. `"string"`) narrow the

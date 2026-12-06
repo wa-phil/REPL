@@ -14,7 +14,7 @@ public sealed class InteractiveCliTests : IDisposable
     using REPL.Attributes;
     namespace Shop;
     [Node] public enum Size { Small, Large }
-    [Node, StateSingleton] public sealed class Desk { [Verb] public static string Hello(string name) => $"hello {name}"; [Verb] public int Count() => 7; [Verb] public string Pick(Size s) => $"picked:{s}"; [Verb] public int Slow() { System.Threading.Thread.Sleep(60000); return 1; } }
+    [Node, StateSingleton] public sealed class Desk { [Verb] public static string Hello(string name) => $"hello {name}"; [Verb] public int Count() => 7; [Verb] public string Pick(Size s) => $"picked:{s}"; [Verb] public int Slow() { System.Threading.Thread.Sleep(60000); return 1; } [Verb] public System.Threading.Tasks.Task SlowAsync(System.Threading.CancellationToken ct) => System.Threading.Tasks.Task.Delay(60000, ct); }
     """;
 
     private string Compile() => TestCompiler.Compile(_dir, "ShopCli", Shop);
@@ -284,5 +284,58 @@ public sealed class InteractiveCliTests : IDisposable
         var (code, output, error) = ProcessRunner.Run("python3", ["-I", script, "dotnet", Repl, "interactive", "--assembly", Compile(), "--namespace", "Shop"], timeoutMs: 120_000);
 
         Assert.True(code == 0, output + error);
+    }
+
+    private const string PtyCancelScript = """
+    import os, pty, sys, select, time, fcntl, termios, struct, subprocess
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
+    p = subprocess.Popen(sys.argv[1:], stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ, TERM="xterm"), close_fds=True, preexec_fn=lambda: (os.setsid(), fcntl.ioctl(0, termios.TIOCSCTTY, 0)))
+    os.close(slave)
+    buf = b""
+    def wait_for(pattern, timeout=30):
+        global buf
+        end = time.time() + timeout
+        while time.time() < end:
+            if pattern in buf: return True
+            r, _, _ = select.select([master], [], [], 0.2)
+            if r:
+                try: data = os.read(master, 4096)
+                except OSError: return pattern in buf
+                if not data: return pattern in buf
+                buf += data
+        return False
+    ok = wait_for(b"repl> ")
+    time.sleep(0.8)
+    os.write(master, b"desk slowasync\r")   # an async verb that takes a CancellationToken and waits a minute
+    time.sleep(1.5)
+    started = time.time()
+    os.write(master, b"\x03")                # Ctrl-C: asks the verb to stop; the session must survive
+    ok = ok and wait_for(b"(cancelling; press Ctrl-C again to quit)")
+    ok = ok and wait_for(b"cancelled")
+    time.sleep(0.5)
+    os.write(master, b"desk hello\r")         # still alive and answering
+    ok = ok and wait_for(b"name (string)")
+    os.write(master, b"Zed\r")
+    ok = ok and wait_for(b"hello Zed")
+    os.write(master, b"quit\r")
+    try: code = p.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        p.kill(); code = None; ok = False
+    sys.stdout.write(buf.decode("utf-8", "replace"))
+    sys.stdout.write("\nELAPSED %.1f CODE %s\n" % (time.time() - started, code))
+    sys.exit(0 if ok and code == 0 and time.time() - started < 20 else 1)
+    """;
+
+    [UnixPythonFact]
+    public void PseudoTerminal_CtrlC_CancelsAnAsyncVerbThatTakesAToken_AndTheSessionLivesOn()
+    {
+        var script = Path.Combine(_dir, "pty_cancel.py");
+        File.WriteAllText(script, PtyCancelScript);
+
+        var (code, output, error) = ProcessRunner.Run("python3", ["-I", script, "dotnet", Repl, "interactive", "--assembly", Compile(), "--namespace", "Shop"], timeoutMs: 120_000);
+
+        Assert.True(code == 0, output + error);
+        Assert.Contains("cancelled", output);
     }
 }

@@ -26,7 +26,7 @@ public static class TypeNames
         "List", "IList", "IReadOnlyList", "IEnumerable", "ICollection", "IReadOnlyCollection",
         "Dictionary", "IReadOnlyDictionary", "HashSet", "ISet", "Task", "ValueTask",
         "DateTime", "DateTimeOffset", "TimeSpan", "DateOnly", "TimeOnly", "Guid", "Uri",
-        "CancellationToken", "Stream", "IAsyncEnumerable", "IDisposable", "Exception", "Version",
+        "CancellationToken", "Stream", "IProgress", "IAsyncEnumerable", "IDisposable", "Exception", "Version",
     };
 
     /// <summary>Library value types, for which a trailing <c>?</c> is a real <c>Nullable&lt;T&gt;</c>.</summary>

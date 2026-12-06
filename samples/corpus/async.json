@@ -1,0 +1,100 @@
+{
+  "nouns": [
+    "Worker"
+  ],
+  "verbs": [
+    {
+      "name": "Fetch",
+      "on": "Worker",
+      "inputs": [
+        {
+          "name": "key",
+          "type": "string"
+        },
+        {
+          "name": "cancellation",
+          "type": "CancellationToken"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "Task<string>",
+          "returns": true
+        }
+      ]
+    },
+    {
+      "name": "Count",
+      "on": "Worker",
+      "inputs": [
+        {
+          "name": "cancellation",
+          "type": "CancellationToken"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "ValueTask<int>",
+          "returns": true
+        }
+      ]
+    },
+    {
+      "name": "Pause",
+      "on": "Worker",
+      "inputs": [
+        {
+          "name": "cancellation",
+          "type": "CancellationToken"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "Task",
+          "returns": true
+        }
+      ]
+    },
+    {
+      "name": "Tick",
+      "on": "Worker",
+      "inputs": [
+        {
+          "name": "cancellation",
+          "type": "CancellationToken"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "ValueTask",
+          "returns": true
+        }
+      ]
+    },
+    {
+      "name": "Stream",
+      "on": "Worker",
+      "inputs": [
+        {
+          "name": "progress",
+          "type": "IProgress<string>"
+        },
+        {
+          "name": "cancellation",
+          "type": "CancellationToken"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "type": "IAsyncEnumerable<int>",
+          "returns": true
+        }
+      ]
+    }
+  ]
+}

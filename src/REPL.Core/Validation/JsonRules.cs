@@ -53,7 +53,8 @@ public static class JsonRules
             "require-annotation" => RequireAnnotation(e, where),
             "forbid-type" => ForbidType(e, where),
             "max-parameters" => MaxParameters(e, where),
-            _ => (null, "", new[] { $"{where}: unknown kind '{kind}'; use name-pattern, require-annotation, forbid-type or max-parameters" }),
+            "require-param" => RequireParam(e, where),
+            _ => (null, "", new[] { $"{where}: unknown kind '{kind}'; use name-pattern, require-annotation, forbid-type, max-parameters or require-param" }),
         };
         return problems.Length > 0 ? (null, problems) : (new TemplateRule(id!, Str(e, "description") ?? description, code!, Str(e, "message"), find!), []);
     }
@@ -144,6 +145,24 @@ public static class JsonRules
                 .Concat(n.Verbs.SelectMany(v => v.Params.Select(p => ($"{n.Name}.{v.Signature} '{p.Name}'", p.Type)).Concat(v.ReturnType is null ? [] : [($"{n.Name}.{v.Signature} return", v.ReturnType)]))));
         return (g => Uses(g).SelectMany(u => TypeNames.Identifiers(u.Type).Where(types.Contains).Select(id => (u.Where, $"uses forbidden type '{id}'"))),
             $"types {string.Join(", ", types)} may not appear in signatures", []);
+    }
+
+    // A verb whose return type matches must take a parameter of a type: "async verbs take a CancellationToken".
+    private static (Func<TypeGraph, IEnumerable<(string, string)>>?, string, string[]) RequireParam(JsonElement e, string where)
+    {
+        var returns = Str(e, "returnsMatch");
+        var paramType = Str(e, "paramType");
+        var problems = new[]
+        {
+            returns is null ? $"{where}: missing \"returnsMatch\"" : !IsRegex(returns) ? $"{where}: \"returnsMatch\" is not a valid regular expression" : null,
+            paramType is null ? $"{where}: missing \"paramType\"" : null,
+        }.OfType<string>().ToArray();
+        if (problems.Length > 0) return (null, "", problems);
+        var regex = new Regex(returns!);
+        return (g => g.Nodes.SelectMany(n => n.Verbs
+                .Where(v => v.ReturnType is not null && regex.IsMatch(v.ReturnType) && !v.Params.Any(p => TypeNames.Identity(p.Type) == paramType))
+                .Select(v => ($"{n.Name}.{v.Signature}", $"returns {v.ReturnType} but takes no {paramType}"))),
+            $"verbs returning {returns} must take a {paramType}", []);
     }
 
     private static (Func<TypeGraph, IEnumerable<(string, string)>>?, string, string[]) MaxParameters(JsonElement e, string where)

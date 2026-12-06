@@ -442,3 +442,13 @@ similar; (4) REPL should support async patterns.
 | 22 | Transport/charset encodings in the language, codec and docs | parse/canonical tests; strict decode errors; seeded round trips over random bytes and text for every transport; nesting with list/map |
 | 23 | Async awaiting, token/progress injection, cooperative Ctrl-C, async shapes through graph, grammar, generator and dispatcher | scripted sessions for every return shape; cancellation on a pty; generated dispatcher on async verbs |
 | 24 | `docs/distribution.md` with a recommendation | reviewed by the user (it is their decision) |
+
+## Status (phase 7)
+
+Steps 22 and 23 done. Encodings: `base64`, `base64url`, `hex`, `percent` transports with `utf8`/`utf16`/`utf16be`/`ascii`/`latin1` payloads, strict decoding, the RFC 4648 vectors and
+seeded round trips for every transport and charset. Async: every return shape awaited (streams item by item), `CancellationToken` and `IProgress<T>` supplied not prompted, cooperative Ctrl-C
+proved on a pseudo-terminal (the session survives, a verb without a token still ends the process), async shapes through graph, generator and both dispatchers, and a `require-param`
+rule template (`SELF005` for REPL itself). Found on the way: `base64` did not parse because the spec grammar's kind pattern excluded digits; `DecodeList` returned nothing for transport items
+(it now returns the elements without decoding payloads). Limits: no background execution or `await` across verbs; REPL's own terminal loop is synchronous. Step 24 (distribution) is a decision
+record awaiting the user.
+

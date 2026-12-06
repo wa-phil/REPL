@@ -51,15 +51,34 @@ public sealed class LoadedProgram : IDisposable
         if (State.ActiveFlow != previous) _prompter.Print($"(flow: {State.ActiveFlow})");
     }
 
+    private readonly object _printLock = new();
+
+    private void Say(string line)
+    {
+        lock (_printLock) _prompter.Print(line);
+    }
+
     private bool Execute(CommandEntry entry, MethodInfo method)
     {
         var target = method.IsStatic ? null : State.Resolve(method.DeclaringType!);
-        if (!method.IsStatic && target is null) { _prompter.Print($"no {entry.Node.Name} to run this on yet; {Producers(entry.Node.Name)}"); return false; }
-        var args = ReadArguments(method, entry.Verb);
-        if (args is null) { _prompter.Print("cancelled"); return false; }
-        var result = Dispatcher.Invoke(entry.Node.Name, entry.Verb.Signature, target, args);
-        Report(method, Awaited(result.Value), result.Outs);
-        return true;
+        if (!method.IsStatic && target is null) { Say($"no {entry.Node.Name} to run this on yet; {Producers(entry.Node.Name)}"); return false; }
+        using var cancellation = new CancellationTokenSource();
+        var args = ReadArguments(method, entry.Verb, cancellation.Token);
+        if (args is null) { Say("cancelled"); return false; }
+        // Ctrl-C asks a verb that takes a CancellationToken to stop; a verb without one keeps the default (Ctrl-C ends the process).
+        using var interrupt = method.GetParameters().Any(p => p.ParameterType == typeof(CancellationToken)) ? new InterruptScope(cancellation, Say) : null;
+        try
+        {
+            var result = Dispatcher.Invoke(entry.Node.Name, entry.Verb.Signature, target, args);
+            var outcome = AsyncResults.Await(result.Value, item => ValueFormatter.Lines(item, "  ").ToList().ForEach(Say), cancellation.Token);
+            Report(method, outcome, result.Outs);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            Say("cancelled");
+            return false;
+        }
     }
 
     // Starting a flow selects it; otherwise a command that lies on exactly one flow selects that flow.
@@ -70,7 +89,17 @@ public sealed class LoadedProgram : IDisposable
         return started ?? (State.ActiveFlow is { } a && onPath.Contains(a) ? a : onPath.Length == 1 ? onPath[0] : null);
     }
 
-    private object?[]? ReadArguments(MethodInfo method, TypeGraphVerb verb)
+    // The session supplies a CancellationToken and an IProgress<T> itself; they are never asked of the user.
+    private object? Supplied(Type type, CancellationToken token) =>
+        type == typeof(CancellationToken) ? token
+        : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IProgress<>)
+            ? Activator.CreateInstance(typeof(SyncProgress<>).MakeGenericType(type.GetGenericArguments()[0]), (Action<object?>)(v => ValueFormatter.Lines(v).Take(1).ToList().ForEach(l => Say($"  progress: {l}"))))
+            : null;
+
+    private static bool IsSupplied(Type type) =>
+        type == typeof(CancellationToken) || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IProgress<>));
+
+    private object?[]? ReadArguments(MethodInfo method, TypeGraphVerb verb, CancellationToken token)
     {
         var inputs = method.GetParameters().Where(p => !p.IsOut).ToArray();
         var declared = verb.Params.Where(p => p.Role == TypeGraphRole.Input).Select(p => p.Type).ToArray();
@@ -78,6 +107,7 @@ public sealed class LoadedProgram : IDisposable
         {
             var p = x.p;
             if (!acc.Ok) return acc;
+            if (IsSupplied(p.ParameterType)) { acc.Values.Add(Supplied(p.ParameterType, token)); return acc; }
             var optional = x.i < declared.Length && declared[x.i].EndsWith('?') && !p.ParameterType.IsValueType;
             var (source, encoding) = FormRunner.Hints(verb.Annotations, p.Name ?? "");
             var value = IsNounArgument(p.ParameterType) ? NounArgument(p) : _forms.Read(p.ParameterType, p.Name ?? "value", null, optional, source, encoding);
@@ -104,22 +134,14 @@ public sealed class LoadedProgram : IDisposable
         return new FormResult(value is not null, value);
     }
 
-    // Waits for tasks; a Task<T> yields its result, a plain Task (or Task<VoidTaskResult>) yields nothing.
-    private static object? Awaited(object? value)
+    private void Report(MethodInfo method, AsyncResults.Outcome outcome, object?[] outs)
     {
-        if (value is not Task task) return value;
-        task.GetAwaiter().GetResult();
-        var result = task.GetType().IsGenericType ? task.GetType().GetProperty("Result")!.GetValue(task) : null;
-        return result?.GetType().Name == "VoidTaskResult" ? null : result;
-    }
-
-    private void Report(MethodInfo method, object? value, object?[] outs)
-    {
+        var value = outcome.Value;
         var names = method.GetParameters().Where(p => p.IsOut).Select(p => p.Name ?? "out").ToArray();
-        var returnsValue = method.ReturnType != typeof(void) && method.ReturnType != typeof(Task);
-        (returnsValue ? ValueFormatter.Lines(value) : []).ToList().ForEach(_prompter.Print);
-        outs.Select((o, i) => (o, name: names[i])).ToList().ForEach(x => ValueFormatter.Lines(x.o, "  ").Select((l, n) => n == 0 ? $"{x.name}: {l.TrimStart()}" : l).ToList().ForEach(_prompter.Print));
-        if (!returnsValue && outs.Length == 0) _prompter.Print("ok");
-        new[] { value }.Concat(outs).Select(State.Observe).OfType<string>().ToList().ForEach(n => _prompter.Print($"note: {n}"));
+        var returnsValue = !outcome.Streamed && method.ReturnType != typeof(void) && method.ReturnType != typeof(Task) && method.ReturnType != typeof(ValueTask);
+        (returnsValue ? ValueFormatter.Lines(value) : []).ToList().ForEach(Say);
+        outs.Select((o, i) => (o, name: names[i])).ToList().ForEach(x => ValueFormatter.Lines(x.o, "  ").Select((l, n) => n == 0 ? $"{x.name}: {l.TrimStart()}" : l).ToList().ForEach(Say));
+        if (!returnsValue && !outcome.Streamed && outs.Length == 0) Say("ok");
+        new[] { value }.Concat(outs).Select(State.Observe).OfType<string>().ToList().ForEach(n => Say($"note: {n}"));
     }
 }

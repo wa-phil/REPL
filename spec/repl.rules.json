@@ -51,6 +51,15 @@
       ],
       "description": "A string field of an input record whose name looks like a path must be encoded as a path (or a list of paths).",
       "message": "{where}: this field is named like a path, so it must be encoded as one ({detail})"
+    },
+    {
+      "id": "self.async-cancellation",
+      "code": "SELF005",
+      "kind": "require-param",
+      "returnsMatch": "^(Task|ValueTask|IAsyncEnumerable)\\b",
+      "paramType": "CancellationToken",
+      "description": "A verb that returns a Task, ValueTask or IAsyncEnumerable must take a CancellationToken so the session can cancel it.",
+      "message": "{where}: an async verb should take a CancellationToken so it can be cancelled ({detail})"
     }
   ]
 }

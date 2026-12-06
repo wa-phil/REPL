@@ -238,6 +238,11 @@ guard it). The self-description exercises the commands rule (REPL0001), flows wi
 ToGraph, TypeGraph, Validate), state (a singleton) and forms (a regex on `CheckOptions.Disable`); it has no flow-context state or semantic validators.
 Values whose type defines its own `ToString()` print through it (`TypeGraph(12 nodes)`).
 
+### 8.3 Async
+
+Verbs may return `Task`, `ValueTask` or `IAsyncEnumerable<T>`; the session awaits them (streaming sequences), supplies `CancellationToken`/`IProgress<T>` parameters, and
+cancels cooperatively on Ctrl-C. See [async.md](async.md). Encodings also cover bytes and charsets (`base64(json)`, `hex(text,charset=utf16)`; [encodings.md](encodings.md)).
+
 ### 8.2 Encodings, the command-line description, and tools
 
 `[Encoding]` (`docs/encodings.md`) annotates what a string encodes; the codec parses, validates, decodes and encodes with explicit escaping, and the
