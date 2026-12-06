@@ -16,7 +16,7 @@ public static class GrammarGraphBuilder
         var nouns = grammar.Nouns.Aggregate(new TypeGraphBuilder(), (b, n) => b.AddNode(n, TypeGraphKind.Noun));
         var records = grammar.Records.Aggregate(nouns, (b, r) =>
             r.Fields.Aggregate(b.AddNode(r.Name, TypeGraphKind.Record),
-                (acc, f) => acc.AddField(r.Name, new TypeGraphField(f.Name, f.Type, f.Regex, f.Validator))));
+                (acc, f) => acc.AddField(r.Name, new TypeGraphField(f.Name, f.Type, f.Regex, f.Validator, f.Mutable))));
         var enums = grammar.Enums.Aggregate(records, (b, e) =>
             e.Values.Aggregate(b.AddNode(e.Name, TypeGraphKind.Enum), (acc, v) => acc.AddValue(e.Name, v)));
         var annotated = grammar.Annotations.Aggregate(enums, (b, kv) =>

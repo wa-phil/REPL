@@ -46,6 +46,7 @@ public static class GraphDiff
         s == i ? null
         : s.Type != i.Type ? $"type: spec {s.Type}, implementation {i.Type}"
         : s.Validator != i.Validator ? $"validator: spec {s.Validator ?? "(none)"}, implementation {i.Validator ?? "(none)"}"
+        : s.Mutable != i.Mutable ? $"mutability: spec {(s.Mutable ? "mutable" : "init-only")}, implementation {(i.Mutable ? "mutable" : "init-only")}"
         : $"regex: spec {s.Regex ?? "(none)"}, implementation {i.Regex ?? "(none)"}";
 
     private static IEnumerable<DiffEntry> Sets(string path, string what, IEnumerable<string> spec, IEnumerable<string> impl)

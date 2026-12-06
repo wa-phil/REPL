@@ -58,8 +58,14 @@ public static class ReflectionGraphBuilder
             Named(attrs, "RegexConstraint").Select(a => (string?)a.ConstructorArguments[0].Value).FirstOrDefault(),
             Named(attrs, "SemanticValidation")
                 .Select(a => $"{TypeNames.NameOf((Type)a.ConstructorArguments[0].Value!)}.{a.ConstructorArguments[1].Value}")
-                .FirstOrDefault());
+                .FirstOrDefault(),
+            IsMutable(property));
     }
+
+    // A public setter that is not init-only (no IsExternalInit modifier) lets an instance change after construction.
+    private static bool IsMutable(PropertyInfo property) =>
+        property.SetMethod is { IsPublic: true } setter &&
+        !setter.ReturnParameter.GetRequiredCustomModifiers().Any(m => m.FullName == "System.Runtime.CompilerServices.IsExternalInit");
 
     private static IEnumerable<MethodInfo> Verbs(Type type) =>
         type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)

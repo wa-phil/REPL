@@ -63,9 +63,21 @@ class Program
 
     static int ValidateCommand()
     {
-        var reflected = ReflectGraph();
-        if (reflected is null) return 2;
-        var violations = CommandTypeValidator.Validate(reflected);
+        if (string.IsNullOrEmpty(assembly) || !File.Exists(assembly)) return Fail("validate requires an existing --assembly <dll>.");
+        using var inspector = AssemblyInspector.Open(assembly, references?.Split(';', StringSplitOptions.RemoveEmptyEntries));
+        var reflected = ReflectionGraphBuilder.Build(inspector.Assembly, ns);
+        TypeGraph? spec = null;
+        if (!string.IsNullOrEmpty(grammar))
+        {
+            if (!File.Exists(grammar)) return Fail($"Grammar file not found: {grammar}");
+            try { spec = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar))); }
+            catch (GrammarException ex)
+            {
+                ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"REPL : error REPL0000: {e}"));
+                return 1;
+            }
+        }
+        var violations = RuleEngine.Run(reflected, spec, inspector.Assembly);
         violations.ToList().ForEach(v => Console.Error.WriteLine(v));
         Console.WriteLine(violations.Count == 0
             ? $"REPL validate: {reflected.Nodes.Count} nodes, no violations."

@@ -20,6 +20,10 @@ public sealed class GrammarField
     [JsonPropertyName("regex")]
     public string? Regex { get; set; }
 
+    /// <summary>True when the field is settable after construction (not init-only).</summary>
+    [JsonPropertyName("mutable")]
+    public bool Mutable { get; set; }
+
     /// <summary>Semantic validation method as "Type.Method".</summary>
     [JsonPropertyName("validator")]
     public string? Validator { get; set; }
