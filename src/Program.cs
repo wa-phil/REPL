@@ -16,6 +16,7 @@ using REPL.Core;
 class Program
 {
     static bool showVersion;
+    static bool showHelp;
     static string? grammar;
     static string? graph;
     static string? assembly;
@@ -190,6 +191,24 @@ class Program
         return name is not null && lines.Count == 1 && lines[0].StartsWith("unknown flow") ? 1 : 0;
     }
 
+    // Options that only mean something to a specific mode: given without a mode they are almost certainly a forgotten mode word.
+    static List<string> StrayOptions() => new[]
+    {
+        (grammar, "--grammar"), (graph, "--graph"), (outPath, "--out"), (emit, "--emit"), (references, "--references"),
+        (fromEndpoints.FirstOrDefault(), "--from"), (toEndpoints.FirstOrDefault(), "--to"), (ruleFiles.FirstOrDefault(), "--rules"),
+        (disabledCodes.FirstOrDefault(), "--disable"), (listRules ? "x" : null, "--list-rules"), (ignoreNullability ? "x" : null, "--ignore-nullability"),
+    }.Where(o => o.Item1 is not null).Select(o => o.Item2).ToList();
+
+    static int Usage(OptionSet set)
+    {
+        Console.WriteLine($"REPL {Version()} — read, evaluate, print, loop.");
+        Console.WriteLine("Usage: REPL [mode] [options]");
+        Console.WriteLine("Modes: interactive (default: a session; `load` adds assemblies from the file system), grammar, diff, generate, validate, inspect");
+        Console.WriteLine("Options:");
+        set.WriteOptionDescriptions(Console.Out);
+        return 0;
+    }
+
     static int Fail(string message)
     {
         Console.Error.WriteLine(message);
@@ -287,6 +306,7 @@ class Program
         var set = new OptionSet
         {
             { "version|v", "Print the version and exit.", v => showVersion = v != null },
+            { "help|h|?", "Print usage and exit.", v => showHelp = v != null },
             { "grammar|g=", "Path to the JSON grammar file.", v => grammar = v },
             { "graph|G=", "Path to a type graph JSON artifact.", v => graph = v },
             { "assembly|a=", "Path to the compiled assembly.", v => { assembly = v; assemblyList.Add(v); } },
@@ -311,6 +331,7 @@ class Program
             Console.WriteLine($"REPL {Version()}");
             return 0;
         }
+        if (showHelp || command == "help") return Usage(set);
 
         switch (command)
         {
@@ -327,11 +348,11 @@ class Program
             case "inspect":
                 return leftover.Count > 1 ? FlowCommand(leftover.Skip(1).ToArray()) : InspectCommand();
             case null:
-                Console.WriteLine($"REPL {Version()} — read, evaluate, print, loop.");
-                Console.WriteLine("Usage: REPL <grammar|diff|generate|validate|interactive|inspect> [options]");
-                break;
+                return StrayOptions() is { Count: > 0 } stray
+                    ? Fail($"No mode given, but {string.Join(", ", stray)} belong to a mode; say which: grammar, diff, generate, validate, inspect. (Without a mode, REPL starts an interactive session.)")
+                    : InteractiveCommand();
             default:
-                return Fail($"Unknown mode '{command}'. Modes: grammar, diff, generate, validate, interactive, inspect.");
+                return Fail($"Unknown mode '{command}'. Modes: grammar, diff, generate, validate, interactive (the default), inspect; try --help.");
         }
 
         return 0;

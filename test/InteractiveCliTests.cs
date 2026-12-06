@@ -117,4 +117,128 @@ public sealed class InteractiveCliTests : IDisposable
         Assert.Contains("cancelled", output);
         Assert.Contains("^C", output);
     }
+
+    // ---- interactive is the default mode ----
+
+    [Fact]
+    public void BareRepl_StartsAnEmptySession_AndExitsCleanlyAtEndOfInput()
+    {
+        var (code, output, error) = ProcessRunner.Dotnet([Repl], "");
+
+        Assert.Equal(0, code);
+        Assert.Contains("REPL — type `help` for commands, `load` to add an assembly", output);
+        Assert.Equal("", error);
+    }
+
+    [Fact]
+    public void BareRepl_WithAnAssembly_RunsCommandsFromPipedInput()
+    {
+        var (code, output, _) = ProcessRunner.Dotnet([Repl, "--assembly", Compile(), "--namespace", "Shop"], "desk hello\nBob\n");
+
+        Assert.Equal(0, code);
+        Assert.Contains("hello Bob", output);
+    }
+
+    [Fact]
+    public void BareRepl_CanLoadAssembliesFromTheFileSystem_StartingInTheWorkingDirectory()
+    {
+        var dll = Compile();
+        var (code, output, _) = ProcessRunner.Dotnet([Repl], "load\nShopCli.dll\ndesk hello\nAnn\nassemblies\n", workingDirectory: Path.GetDirectoryName(dll));
+
+        Assert.Equal(0, code);
+        Assert.Contains("loaded ShopCli", output);
+        Assert.Contains("hello Ann", output);
+        Assert.Contains("ShopCli", output.Split("assemblies")[^1]);
+    }
+
+    [Theory]
+    [InlineData("--grammar", "g.json", "--grammar")]
+    [InlineData("--out", "x", "--out")]
+    [InlineData("--disable", "REPL0001", "--disable")]
+    [InlineData("--rules", "r.json", "--rules")]
+    public void ModeOptionsWithoutAMode_ExitTwo_InsteadOfSilentlyStartingASession(string option, string value, string named)
+    {
+        var (code, _, error) = ProcessRunner.Dotnet([Repl, option, value], "");
+
+        Assert.Equal(2, code);
+        Assert.Contains($"No mode given, but {named} belong to a mode", error);
+    }
+
+    [Fact]
+    public void Help_PrintsUsageThatNamesTheDefaultMode()
+    {
+        var (code, output, _) = ProcessRunner.Dotnet([Repl, "--help"]);
+
+        Assert.Equal(0, code);
+        Assert.Contains("interactive (default", output);
+        Assert.Contains("--assembly", output);
+        Assert.Equal(output, ProcessRunner.Dotnet([Repl, "help"]).Out);
+    }
+
+    [Fact]
+    public void ExplicitInteractive_StillWorks_AndUnknownModesStillFail()
+    {
+        Assert.Equal(0, ProcessRunner.Dotnet([Repl, "interactive"], "").Code);
+        Assert.Equal(2, ProcessRunner.Dotnet([Repl, "frobnicate"], "").Code);
+    }
+
+    private const string PtyLoadScript = """
+    import os, pty, sys, select, time, fcntl, termios, struct, subprocess
+    cwd = sys.argv[1]
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
+    p = subprocess.Popen(sys.argv[2:], stdin=slave, stdout=slave, stderr=slave, cwd=cwd, env=dict(os.environ, TERM="xterm"), close_fds=True)
+    os.close(slave)
+    buf = b""
+    def wait_for(pattern, count=1, timeout=30):
+        global buf
+        end = time.time() + timeout
+        while time.time() < end:
+            if buf.count(pattern) >= count: return True
+            r, _, _ = select.select([master], [], [], 0.2)
+            if r:
+                try: data = os.read(master, 4096)
+                except OSError: return buf.count(pattern) >= count
+                if not data: return buf.count(pattern) >= count
+                buf += data
+        return False
+    def send(data, pause=0.4):
+        os.write(master, data)
+        time.sleep(pause)
+    ok = wait_for(b"load` to add an assembly")
+    time.sleep(0.8)
+    send(b"load\r")                        # the file system becomes a menu rooted at the working directory
+    ok = ok and wait_for(b"Load from")
+    send(b"sub")                            # filter to the sub directory
+    send(b"\r")                             # Enter descends
+    ok = ok and wait_for(b"Load from", 2)
+    send(b"shop")
+    send(b"\r")                             # Enter loads the assembly
+    ok = ok and wait_for(b"loaded ShopCli")
+    send(b"desk hello\r")
+    ok = ok and wait_for(b"name (string)")
+    send(b"Bob\r")
+    ok = ok and wait_for(b"hello Bob")
+    send(b"quit\r")
+    try: code = p.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        p.kill(); code = -9; ok = False
+    sys.stdout.write(buf.decode("utf-8", "replace"))
+    sys.exit(0 if ok and code == 0 else 1)
+    """;
+
+    [UnixPythonFact]
+    public void PseudoTerminal_BareRepl_LoadsFromTheFileMenu_AndRunsACommand()
+    {
+        var dll = Compile();
+        var sub = Directory.CreateDirectory(Path.Combine(_dir, "sub")).FullName;
+        File.Move(dll, Path.Combine(sub, "ShopCli.dll"));
+        var script = Path.Combine(_dir, "pty_load.py");
+        File.WriteAllText(script, PtyLoadScript);
+
+        var (code, output, error) = ProcessRunner.Run("python3", ["-I", script, _dir, "dotnet", Repl], timeoutMs: 120_000);
+
+        Assert.True(code == 0, output + error);
+        Assert.Contains("hello Bob", output);
+    }
 }
