@@ -14,8 +14,15 @@ prints the catalog.
      { "id": "no-object",    "code": "ORG003", "kind": "forbid-type", "types": ["object"] },
      { "id": "narrow",       "code": "ORG004", "kind": "max-parameters", "max": 4, "message": "{where} is too wide ({detail})" } ] }
    ```
-   `name-pattern` targets: `node verb field param enum-value` (optional `nodeKind`: noun, record, enum). `require-annotation` selects `nodes` or
-   `verbs`, optionally `when` another annotation is present; a trailing `*` matches a prefix (`tag:*`). Messages default to `{where}: {detail}`.
+   `name-pattern` targets: `node verb field param enum-value` (optional `nodeKind`: noun, record, enum). `require-annotation` selects `nodes`,
+   `verbs`, `params` (a verb's inputs) or `fields` (record fields), optionally `when` another annotation is present (a record's tags apply to its
+   fields); a trailing `*` matches a prefix (`tag:*`). For `params` and `fields`, `nameMatches` (regex) and `type` (e.g. `"string"`) narrow the
+   selection, and `{name}` in `require`/`when` is the input's own name. Messages default to `{where}: {detail}`.
+
+   Example, which REPL applies to itself (`spec/repl.rules.json`): *a string input whose name looks like a path must declare where its values
+   come from* (`"select": "params", "type": "string", "nameMatches": "(?i)(path|file|assembly|grammar|spec|rules|references)", "require": "suggest:{name}=*"`).
+   It is a naming convention: it misses inputs named otherwise, and cannot tell inputs from outputs on its own, which is why the record version
+   is scoped to records tagged `[Tag("input")]`. The structural alternative is to model such inputs as node types so session state resolves them.
    Every problem in a rule file is reported at once.
 2. **A plugin assembly.** Implement `IRule` (in `REPL.Core`, shipped as the tool's own `REPL.dll`) in a project that sets `ReplPlugin`:
    ```xml

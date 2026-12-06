@@ -306,3 +306,15 @@ session state was not wired to the parameters that need it. And: could a rule ha
   a source" is a JSON rule, not code. REPL applies its own (`spec/repl.rules.json`) during its self-validation, so the original omission now fails
   the tool's own build. Gate: remove a `[Suggest]` and the build fails with that rule's code.
 - **Blank is not an assembly.** `Workbench.Reflect`/`LoadGrammar` reject blank paths with a message that says what to do.
+
+## Status (phase 4)
+
+Done. A clean build has zero warnings (the vendored `Mono.Options.cs` opts out of nullable/obsolete diagnostics; `src/` treats warnings as errors).
+`[Suggest]` wires session state into parameters and record properties, with menus that accept typed values and `(none)`, a note for unknown sources, and
+flow activation only on success. The `require-annotation` template selects params/fields with `nameMatches`/`type`/`{name}`; REPL applies
+`spec/repl.rules.json` (SELF001/SELF002) in its own build, and removing a `[Suggest]` was shown to fail that build.
+
+Honest limits of the rule: it is a naming convention, so it misses inputs with other names and cannot tell inputs from outputs (hence the `[Tag("input")]`
+scoping for records; the first run flagged `DiffEntry.Path`, an output). Relative paths typed in a session resolve against the process directory, not
+the session's `cd`. `suggest:` annotations change specs: `spec/repl.json` was regenerated, and existing specs of annotated code will diff.
+

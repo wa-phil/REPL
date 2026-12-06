@@ -224,6 +224,15 @@ included); arguments are collected by forms and menus, never typed inline. Built
   other types remember their latest value. Starting a flow (`[FlowStart]` verb) or running a verb that is on exactly one flow's path
   activates that flow; `flow <name>` selects one explicitly.
 
+### 8.0 Where parameter values come from
+
+State is wired into inputs by declaration: `[Suggest("assemblies")]` (the loaded assemblies' paths) or `[Suggest("files:*.json")]` (matching files under
+the working directory, skipping `bin`, `obj`, `node_modules` and hidden folders) on a string parameter or record property. It becomes the annotation
+`suggest:Name=source` (on the verb, or on the record), survives grammars, diffs and code generation, and is checked (it must name a string input).
+The session then offers the values as a menu: Enter takes the highlighted one, typing narrows it, text that matches nothing is the value, and optional
+inputs get `(none)`; piped input accepts a number, a name or a typed value. An unknown source prints a note and falls back to typing.
+A command's flow becomes active only if the command succeeds (a failed or cancelled one leaves the previous flow).
+
 ### 8.1 Self-hosting
 
 REPL is a REPL project: `Workbench` (`Reflect`, `LoadGrammar`) and verbs on `TypeGraph` (`Validate`, `Diff`, `ExtractGrammar`, `Inspect`) and
