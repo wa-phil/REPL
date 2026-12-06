@@ -27,11 +27,11 @@ public sealed class AssemblyInspector : IDisposable
         var paths = (references ?? []).Prepend(typeof(REPL.Attributes.NodeAttribute).Assembly.Location).Where(File.Exists)
             .Concat(Directory.GetFiles(Path.GetDirectoryName(full)!, "*.dll"))
             .Concat(Directory.GetFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll"))
-            .Append(full)
             .GroupBy(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.Last());
+            .Select(g => g.Last()).Where(p => !string.Equals(p, full, StringComparison.OrdinalIgnoreCase));
         var context = new MetadataLoadContext(new PathAssemblyResolver(paths), "System.Private.CoreLib");
-        return new AssemblyInspector(context, context.LoadFromAssemblyPath(full));
+        // The subject is read into memory, not mapped, so rebuilding it while this inspector is alive cannot crash the process.
+        return new AssemblyInspector(context, context.LoadFromByteArray(File.ReadAllBytes(full)));
     }
 
     public void Dispose() => _context.Dispose();

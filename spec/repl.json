@@ -121,6 +121,7 @@
       "aliases": [],
       "annotations": [
         "command",
+        "flow-tail:build",
         "flow-tail:check"
       ],
       "inputs": [
@@ -146,7 +147,8 @@
       "aliases": [],
       "annotations": [
         "command",
-        "flow-start:author"
+        "flow-start:author",
+        "flow-start:build"
       ],
       "inputs": [
         {
@@ -222,6 +224,7 @@
         {
           "name": "Disable",
           "type": "string?",
+          "regex": "^([A-Za-z][A-Za-z0-9]*)?(;[A-Za-z][A-Za-z0-9]*)*$",
           "mutable": false
         }
       ]
@@ -288,5 +291,9 @@
     }
   ],
   "externals": [],
-  "annotations": {}
+  "annotations": {
+    "Workbench": [
+      "state:singleton"
+    ]
+  }
 }

@@ -228,9 +228,9 @@ class Program
             return 2;
         }
 
-        var grammarFile = GrammaticalFile.Deserialize(File.ReadAllText(grammar));
+        var grammarFile = workbench.LoadGrammar(grammar);
         TypeGraph graph;
-        try { graph = GrammarGraphBuilder.Build(grammarFile); }
+        try { graph = grammarFile.ToGraph(); }
         catch (GrammarException ex)
         {
             ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));

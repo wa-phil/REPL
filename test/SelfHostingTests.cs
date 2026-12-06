@@ -50,6 +50,31 @@ public sealed class SelfHostingTests : IDisposable
         Assert.Contains("author: Workbench.LoadGrammar(string) -> GrammaticalFile.Generate(string,string)  [reachable]", output);
         Assert.Contains("diff:", output);
         Assert.Contains("extract:", output);
+        Assert.Contains("build: Workbench.LoadGrammar(string) -> TypeGraph.Validate(CheckOptions)  [reachable]", output);
+    }
+
+    [Fact]
+    public void TheBuildFlow_HasARealInterstitialNode_AndTheSingletonAndRegexRulesAreExercised()
+    {
+        var graph = ReflectionGraphBuilder.Build(typeof(Workbench).Assembly);
+        var build = Assert.Single(FlowAnalysis.Analyze(graph), f => f.Name == "build");
+
+        Assert.Equal(new[] { "Workbench", "GrammaticalFile", "TypeGraph" }, Assert.Single(build.Paths).Nodes);
+        Assert.Contains("state:singleton", graph.NodeByName("Workbench")!.Annotations);
+        Assert.Matches("Disable", string.Join(",", graph.NodeByName("CheckOptions")!.Fields.Where(f => f.Regex is not null).Select(f => f.Name)));
+    }
+
+    [Fact]
+    public void CheckOptionsForm_RejectsMalformedRuleCodes_AndRePrompts()
+    {
+        var asm = typeof(Workbench).Assembly;
+        var output = new StringWriter();
+        var forms = new FormRunner(new PlainPrompter(new StringReader("\n\nbad code!\nORG1;ORG2\n"), output), new FormContext(ReflectionGraphBuilder.Build(asm), asm));
+
+        var result = forms.Read(typeof(CheckOptions), "options");
+
+        Assert.Equal(new CheckOptions(null, null, "ORG1;ORG2"), result.Value);
+        Assert.Contains("'bad code!' does not match", output.ToString());
     }
 
     [Fact]

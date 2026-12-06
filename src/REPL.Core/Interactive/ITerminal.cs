@@ -12,17 +12,22 @@ public interface ITerminal
 /// <summary>The real console. Size is clamped because a fresh pseudo-terminal can report 0x0.</summary>
 public sealed class ConsoleTerminal : ITerminal
 {
-    /// <summary>Ctrl-C is delivered as a key (so it can cancel the current line) instead of raising SIGINT and killing the session.</summary>
-    public ConsoleTerminal()
+    // Ctrl-C is a key (it cancels the current line) only while waiting for input; while a verb runs it is the usual interrupt.
+    private static void CtrlCAsInput(bool value)
     {
-        try { Console.TreatControlCAsInput = true; }
+        try { Console.TreatControlCAsInput = value; }
         catch (IOException) { /* not a real terminal; keys will not arrive anyway */ }
     }
 
     public int Width => Math.Max(20, Safe(() => Console.WindowWidth, 80));
     public int Height => Math.Max(5, Safe(() => Console.WindowHeight, 24));
 
-    public ConsoleKeyInfo ReadKey() => Console.ReadKey(intercept: true);
+    public ConsoleKeyInfo ReadKey()
+    {
+        CtrlCAsInput(true);
+        try { return Console.ReadKey(intercept: true); }
+        finally { CtrlCAsInput(false); }
+    }
 
     public void Write(string text)
     {

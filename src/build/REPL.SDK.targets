@@ -5,6 +5,8 @@
     <!-- Optional: a grammar file that is the expected spec; flows are checked against it (REPL0100). -->
     <ReplGrammar Condition="'$(ReplGrammar)' == ''"></ReplGrammar>
     <ReplToolDll>$(MSBuildThisFileDirectory)../tools/net10.0/REPL.dll</ReplToolDll>
+    <ReplDotnet Condition="'$(ReplDotnet)' == '' and '$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</ReplDotnet>
+    <ReplDotnet Condition="'$(ReplDotnet)' == ''">dotnet</ReplDotnet>
   </PropertyGroup>
 
   <!-- Rule plugins: `-p:ReplPlugin=true` compiles against the tool's own assembly (IRule, RuleContext, TypeGraph); it is not copied. -->
@@ -26,7 +28,7 @@
       <_ReplDisableArgs>@(_ReplDisableItem->'--disable %(Identity)', ' ')</_ReplDisableArgs>
       <_ReplGrammarArg Condition="'$(ReplGrammar)' != ''">--grammar &quot;$(ReplGrammar)&quot;</_ReplGrammarArg>
     </PropertyGroup>
-    <Exec Command="dotnet &quot;$(ReplToolDll)&quot; validate $(_ReplGrammarArg) $(_ReplRuleArgs) $(_ReplDisableArgs) --assembly &quot;$(TargetPath)&quot; --references &quot;@(_ReplRef->'%(FullPath)', ';')&quot;" />
+    <Exec Command="&quot;$(ReplDotnet)&quot; &quot;$(ReplToolDll)&quot; validate $(_ReplGrammarArg) $(_ReplRuleArgs) $(_ReplDisableArgs) --assembly &quot;$(TargetPath)&quot; --references &quot;@(_ReplRef->'%(FullPath)', ';')&quot;" />
   </Target>
 
 </Project>

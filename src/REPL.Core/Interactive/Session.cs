@@ -44,7 +44,7 @@ public sealed class Session
     /// <summary>Loads an assembly into its own collectible context; false (with a message) when it cannot be loaded.</summary>
     public bool Load(string path, string? ns = null)
     {
-        var full = System.IO.Path.GetFullPath(path, WorkingDirectory);
+        var full = System.IO.Path.GetFullPath(ExpandHome(path), WorkingDirectory);
         if (!File.Exists(full)) { _prompter.Print($"not found: {full}"); return false; }
         LoadedAssembly? loaded = null;
         try
@@ -62,6 +62,21 @@ public sealed class Session
             _prompter.Print($"cannot load {full}: {ex.GetType().Name}: {ex.Message}" + (ex is GraphBuildException g ? "\n  " + string.Join("\n  ", g.Errors) : ""));
             return false;
         }
+    }
+
+    /// <summary>Expands a leading `~` to <paramref name="home"/> (the user profile by default).</summary>
+    public static string ExpandHome(string path, string? home = null) =>
+        path == "~" || path.StartsWith("~/") || path.StartsWith("~\\")
+            ? System.IO.Path.Join(home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[1..].TrimStart('/', '\\'))
+            : path;
+
+    // The rest of the line after the command word, so paths may contain spaces; surrounding quotes are removed.
+    private static string? Argument(string line)
+    {
+        var trimmed = line.Trim();
+        var space = trimmed.IndexOfAny([' ', '\t']);
+        var rest = space < 0 ? "" : trimmed[(space + 1)..].Trim();
+        return rest.Length == 0 ? null : rest.Length > 1 && rest[0] == rest[^1] && rest[0] is '"' or '\'' ? rest[1..^1] : rest;
     }
 
     private string Unique(string name) =>
@@ -99,7 +114,7 @@ public sealed class Session
     {
         var words = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0) return true;
-        try { return Dispatch(words); }
+        try { return Dispatch(words, line); }
         catch (Exception ex)
         {
             _prompter.Print($"error: {ex.GetType().Name}: {ex.Message}");
@@ -107,7 +122,7 @@ public sealed class Session
         }
     }
 
-    private bool Dispatch(string[] words)
+    private bool Dispatch(string[] words, string line)
     {
         var first = words[0].ToLowerInvariant();
         // `state open` runs the Open verb of a type named State; a built-in only wins when no such type verb exists.
@@ -122,11 +137,11 @@ public sealed class Session
             "state" => Done(ShowState),
             "history" => Done(() => _history.Entries.Select((h, i) => $"{i + 1,4}  {h}").ToList().ForEach(_prompter.Print)),
             "menu" => Done(PickCommand),
-            "load" => Done(() => LoadCommand(words.Skip(1).FirstOrDefault())),
+            "load" => Done(() => LoadCommand(Argument(line))),
             "unload" => Done(() => Unload(words.Skip(1).FirstOrDefault())),
             "assemblies" => Done(ShowAssemblies),
             "rules" => Done(() => PluginLoader.Describe(RuleSet.Default).ToList().ForEach(_prompter.Print)),
-            "cd" => Done(() => ChangeDirectory(words.Skip(1).FirstOrDefault())),
+            "cd" => Done(() => ChangeDirectory(Argument(line))),
             "pwd" => Done(() => _prompter.Print(WorkingDirectory)),
             _ => Done(() => Command(words)),
         };
@@ -147,7 +162,7 @@ public sealed class Session
 
     private void ChangeDirectory(string? path)
     {
-        var target = System.IO.Path.GetFullPath(path ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), WorkingDirectory);
+        var target = System.IO.Path.GetFullPath(ExpandHome(path ?? "~"), WorkingDirectory);
         if (Directory.Exists(target)) WorkingDirectory = target;
         else _prompter.Print($"no such directory: {target}");
     }

@@ -35,7 +35,11 @@
 
   <!-- REPL validates itself after every build, with the build it just produced. Bypass only to rebuild the tool when its own rules are what is broken. -->
   <Target Name="ReplSelfValidate" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(ReplSelfValidate)' != 'false'">
-    <Exec Command="dotnet &quot;$(TargetPath)&quot; validate --assembly &quot;$(TargetPath)&quot;" IgnoreExitCode="true">
+    <PropertyGroup>
+      <_ReplSelfDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</_ReplSelfDotnet>
+      <_ReplSelfDotnet Condition="'$(_ReplSelfDotnet)' == ''">dotnet</_ReplSelfDotnet>
+    </PropertyGroup>
+    <Exec Command="&quot;$(_ReplSelfDotnet)&quot; &quot;$(TargetPath)&quot; validate --assembly &quot;$(TargetPath)&quot;" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="_ReplSelfExit" />
     </Exec>
     <Error Condition="'$(_ReplSelfExit)' != '0'" Text="REPL failed its own validation (see the REPL errors above). Fix them, or bypass once with -p:ReplSelfValidate=false when the broken rule is what blocks building the tool." />

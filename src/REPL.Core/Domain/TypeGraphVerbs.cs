@@ -11,7 +11,7 @@ public sealed partial class TypeGraph
     public TypeGraph WithSource(Assembly source) => new(Nodes, Externals) { Source = source };
 
     /// <summary>Runs the rules (built-ins, plus any in <paramref name="options"/>); flows are checked against the options' grammar when given.</summary>
-    [Command, FlowTail("check")]
+    [Command, FlowTail("check"), FlowTail("build")]
     public IReadOnlyList<Violation> Validate(CheckOptions options)
     {
         var spec = string.IsNullOrEmpty(options.Spec) ? null : GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(options.Spec)));

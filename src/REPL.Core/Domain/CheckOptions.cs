@@ -7,8 +7,14 @@ namespace REPL.Core;
 /// assemblies), and rule codes to switch off (`;`-separated). A record, so the interactive session can collect it with a form.
 /// </summary>
 [Node]
-public sealed record CheckOptions(string? Spec = null, string? Rules = null, string? Disable = null)
+public sealed record CheckOptions(
+    string? Spec = null,
+    string? Rules = null,
+    [property: RegexConstraint(CheckOptions.CodeList)] string? Disable = null)
 {
+    /// <summary>`;`-separated rule codes: letters and digits, starting with a letter.</summary>
+    public const string CodeList = "^([A-Za-z][A-Za-z0-9]*)?(;[A-Za-z][A-Za-z0-9]*)*$";
+
     private static string[] Split(string? list) => (list ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>The built-in rules plus every rule file.</summary>

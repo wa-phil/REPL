@@ -296,6 +296,44 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void PathsWithSpaces_WorkForCdAndLoad_QuotedOrNot()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "My Project")).FullName;
+        TestCompiler.Compile(dir, "Spaced", Domain("Hello", "ok"));
+        var (session, output) = Start($"cd {_root}\ncd My Project\npwd\nload Spaced.dll\nunload Spaced\nload \"{Path.Combine(dir, "Spaced.dll")}\"\nassemblies\n");
+
+        session.Run();
+
+        var text = output.ToString();
+        Assert.Contains(dir, text);
+        Assert.Equal(2, text.Split("loaded Spaced:").Length - 1);
+        Assert.DoesNotContain("no such directory", text);
+    }
+
+    [Fact]
+    public void Tilde_ExpandsToTheHomeDirectory()
+    {
+        Assert.Equal(Path.Combine("/home/ann", "proj"), Session.ExpandHome("~/proj", "/home/ann"));
+        Assert.Equal("/home/ann", Session.ExpandHome("~", "/home/ann").TrimEnd('/'));
+        Assert.Equal("~other/x", Session.ExpandHome("~other/x", "/home/ann"));
+        Assert.Equal("/abs/path", Session.ExpandHome("/abs/path", "/home/ann"));
+    }
+
+    [Fact]
+    public void AnInspectorHoldingASubject_SurvivesTheSubjectBeingRebuilt()
+    {
+        var dll = Build("inspected", "Held", Domain("Greet", "v1:"));
+        using var inspector = AssemblyInspector.Open(dll);
+        var before = ReflectionGraphBuilder.Build(inspector.Assembly);
+
+        TestCompiler.Compile(Path.GetDirectoryName(dll)!, "Held", Domain("Salute", "v2:"));
+        var after = ReflectionGraphBuilder.Build(inspector.Assembly);
+
+        Assert.Equal(before, after);
+        Assert.Equal(new[] { "Salute" }, TestCompiler.Reflect(dll).NodeByName("Desk")!.Verbs.Select(v => v.Name));
+    }
+
+    [Fact]
     public void LoadCommand_Cancelled_LoadsNothing()
     {
         var (session, output) = Start($"cd {Tree()}\nload\n\n");

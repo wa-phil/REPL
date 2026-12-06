@@ -14,7 +14,7 @@ public sealed class InteractiveCliTests : IDisposable
     using REPL.Attributes;
     namespace Shop;
     [Node] public enum Size { Small, Large }
-    [Node, StateSingleton] public sealed class Desk { [Verb] public static string Hello(string name) => $"hello {name}"; [Verb] public int Count() => 7; [Verb] public string Pick(Size s) => $"picked:{s}"; }
+    [Node, StateSingleton] public sealed class Desk { [Verb] public static string Hello(string name) => $"hello {name}"; [Verb] public int Count() => 7; [Verb] public string Pick(Size s) => $"picked:{s}"; [Verb] public int Slow() { System.Threading.Thread.Sleep(60000); return 1; } }
     """;
 
     private string Compile() => TestCompiler.Compile(_dir, "ShopCli", Shop);
@@ -240,5 +240,49 @@ public sealed class InteractiveCliTests : IDisposable
 
         Assert.True(code == 0, output + error);
         Assert.Contains("hello Bob", output);
+    }
+
+    private const string PtyInterruptScript = """
+    import os, pty, sys, select, time, fcntl, termios, struct, subprocess
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
+    p = subprocess.Popen(sys.argv[1:], stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ, TERM="xterm"), close_fds=True, preexec_fn=lambda: (os.setsid(), fcntl.ioctl(0, termios.TIOCSCTTY, 0)))
+    os.close(slave)
+    buf = b""
+    def wait_for(pattern, timeout=30):
+        global buf
+        end = time.time() + timeout
+        while time.time() < end:
+            if pattern in buf: return True
+            r, _, _ = select.select([master], [], [], 0.2)
+            if r:
+                try: data = os.read(master, 4096)
+                except OSError: return pattern in buf
+                if not data: return pattern in buf
+                buf += data
+        return False
+    ok = wait_for(b"repl> ")
+    time.sleep(0.8)
+    os.write(master, b"desk slow\r")      # a verb that sleeps for a minute
+    time.sleep(1.5)
+    started = time.time()
+    os.write(master, b"\x03")             # while it runs, Ctrl-C is the ordinary interrupt
+    try: code = p.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        p.kill(); code = None; ok = False
+    sys.stdout.write(buf.decode("utf-8", "replace"))
+    sys.stdout.write("\nELAPSED %.1f CODE %s\n" % (time.time() - started, code))
+    sys.exit(0 if ok and code is not None and time.time() - started < 10 else 1)
+    """;
+
+    [UnixPythonFact]
+    public void PseudoTerminal_CtrlC_InterruptsARunningVerb_ButOnlyCancelsTheLineWhileTyping()
+    {
+        var script = Path.Combine(_dir, "pty_interrupt.py");
+        File.WriteAllText(script, PtyInterruptScript);
+
+        var (code, output, error) = ProcessRunner.Run("python3", ["-I", script, "dotnet", Repl, "interactive", "--assembly", Compile(), "--namespace", "Shop"], timeoutMs: 120_000);
+
+        Assert.True(code == 0, output + error);
     }
 }
