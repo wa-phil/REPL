@@ -204,6 +204,20 @@ public sealed class FlowEditorTests : IDisposable
     }
 
     [Fact]
+    public void LargeGrammars_AreEditedQuickly()
+    {
+        var nouns = string.Join(",", Enumerable.Range(0, 3000).Select(i => $"\"N{i}\""));
+        var verbs = string.Join(",", Enumerable.Range(0, 3000).Select(i => $"{{ \"name\": \"V{i}\", \"on\": \"N{i}\", \"outputs\": [ {{ \"name\": \"r\", \"type\": \"N{(i + 1) % 3000}\", \"returns\": true }} ] }}"));
+        var big = $"{{ \"nouns\": [{nouns}], \"verbs\": [{verbs}] }}";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var added = FlowEditor.Remove(Ok(FlowEditor.Add(big, "f", ["N0.V0"], ["N2999"])).Text, "f");
+
+        Assert.Equal(big, added.Text);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
     public void Scanner_HandlesStringsWithEscapesAndBracesInside()
     {
         const string tricky = """{ "nouns": ["A"], "verbs": [ { "name": "V", "on": "A", "aliases": ["a,\"b]\\"], "annotations": [ "x{y}" ] } ] }""";

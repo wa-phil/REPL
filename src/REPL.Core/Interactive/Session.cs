@@ -69,6 +69,8 @@ public sealed class Session
     private bool Dispatch(string[] words)
     {
         var first = words[0].ToLowerInvariant();
+        // `state open` runs the Open verb of a type named State; a built-in only wins when no such type verb exists.
+        if (words.Length >= 2 && _index.IsType(words[0]) && _index.Find(words[0], words[1]).Count > 0) return Done(() => Command(words));
         return first switch
         {
             "quit" or "exit" => false,

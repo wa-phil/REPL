@@ -24,8 +24,16 @@ public static class ReflectionGraphBuilder
 
     private static IEnumerable<string> StructAndOverloadErrors(Type type) =>
         (type.IsValueType && !type.IsEnum ? [$"{type.Name}: a [Node] must be a class, record or enum, not a struct"] : Array.Empty<string>())
-            .Concat(Verbs(type).GroupBy(RuntimeModel.Signature).Where(g => g.Count() > 1)
-                .Select(g => $"{type.Name}.{g.Key}: overloads collide once reference-type nullability is ignored"));
+            .Concat(Verbs(type).SelectMany(m => m.GetParameters().Where(p => p.ParameterType.IsByRef && !p.IsOut)
+                .Select(p => $"{type.Name}.{m.Name}({p.Name}): ref and in parameters are not supported; use an out parameter or a return value")))
+            .Concat(NullableStructs(type).Select(t => $"{type.Name}: nullable external value type '{t}' is not supported; wrap it or use a library value type"));
+
+    // Nullable<T> of a struct the graph cannot classify (not a builtin, library value type or enum) would be indistinguishable from an annotated reference.
+    private static IEnumerable<string> NullableStructs(Type type) =>
+        SignatureTypes(type).Where(t => t.IsGenericType && t.GetGenericTypeDefinition().FullName == "System.Nullable`1")
+            .Select(t => t.GetGenericArguments()[0])
+            .Where(a => !a.IsEnum && !TypeNames.IsBuiltIn(a) && !TypeNames.LibraryValueTypes.Contains(a.Name))
+            .Select(a => a.Name).Distinct();
 
     private static bool IsFlags(Type type) => type.IsEnum && type.GetCustomAttributesData().Any(a => a.AttributeType.FullName == "System.FlagsAttribute");
 

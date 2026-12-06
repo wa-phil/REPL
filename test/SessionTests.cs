@@ -175,4 +175,34 @@ public sealed class SessionTests : IDisposable
         Assert.Contains("Customer: Q", screen);
         Assert.Contains("Desk Open", screen);
     }
+
+    [Fact]
+    public void UserTypesNamedLikeBuiltins_AreStillReachable()
+    {
+        var asm = Assembly.LoadFrom(TestCompiler.Compile(_dir, $"Shadow{Guid.NewGuid():N}",
+            "using REPL.Attributes; namespace Sh; [Node] public sealed class State { [Verb] public string Open() => \"opened\"; } [Node] public sealed class History { [Verb] public string Clear() => \"cleared\"; }"));
+        var model = new RuntimeModel(asm, ReflectionGraphBuilder.Build(asm, "Sh"));
+        var output = new StringWriter();
+
+        new Session(model, RuntimeLoader.Dispatcher(model), new PlainPrompter(new StringReader("state open\nhistory clear\nhistory\nstate\n"), output)).Run();
+
+        var text = output.ToString();
+        Assert.Contains("opened", text);
+        Assert.Contains("cleared", text);
+        Assert.Contains("   3  history", text);
+        Assert.DoesNotContain("unknown command", text);
+    }
+
+    [Fact]
+    public void ADispatcherFromAnotherCopyOfTheAttributesAssembly_FailsLoudly()
+    {
+        var asm = Assembly.LoadFrom(TestCompiler.Compile(_dir, $"Fake{Guid.NewGuid():N}", """
+        using REPL.Attributes;
+        namespace REPL.Attributes { public sealed record DispatchResult(object? Value, object?[] Outs); public interface IReplDispatcher { DispatchResult Invoke(string type, string signature, object? target, object?[] args); } }
+        namespace Fk { [Node] public sealed class C { } public sealed class ReplDispatcher : REPL.Attributes.IReplDispatcher { public REPL.Attributes.DispatchResult Invoke(string t, string s, object? o, object?[] a) => new(null, []); } }
+        """));
+        var model = new RuntimeModel(asm, ReflectionGraphBuilder.Build(asm, "Fk"));
+
+        Assert.Contains("different copy of REPL.Attributes", Assert.Throws<InvalidOperationException>(() => RuntimeLoader.Dispatcher(model)).Message);
+    }
 }

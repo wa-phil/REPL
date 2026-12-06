@@ -16,8 +16,9 @@ public sealed class RuntimeModel(Assembly assembly, TypeGraph graph)
         TypeOf(nodeName)?.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .FirstOrDefault(m => !m.IsSpecialName && Signature(m) == signature);
 
+    /// <summary>Exact for the runtime: plain type names carry `?` only for Nullable&lt;T&gt;, matching the graph's identity.</summary>
     public static string Signature(MethodInfo method) =>
-        $"{method.Name}({string.Join(",", method.GetParameters().Select(p => (p.IsOut ? "out " : "") + TypeNames.Identity(TypeNames.NameOf(p.ParameterType))))})";
+        $"{method.Name}({string.Join(",", method.GetParameters().Select(p => (p.IsOut ? "out " : "") + TypeNames.NameOf(p.ParameterType)))})";
 
     private IEnumerable<Type> Types()
     {

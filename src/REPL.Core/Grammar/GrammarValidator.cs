@@ -27,7 +27,8 @@ public static class GrammarValidator
                 .Concat(Dupes($"record {r.Name}", r.Fields.Select(f => f.Name), "field")));
         var enumErrors = g.Enums.SelectMany(e => Dupes($"enum {e.Name}", e.Values, "value"));
         var verbErrors = g.Verbs.SelectMany(v => ValidateVerb(v, known, enums, BadRefs));
-        var overloads = g.Verbs.GroupBy(v => (v.On, Sig(v))).Where(x => x.Count() > 1)
+        var enumNames = enums;
+        var overloads = g.Verbs.GroupBy(v => (v.On, v.Signature(enumNames))).Where(x => x.Count() > 1)
             .Select(x => $"verb {x.Key.On}.{x.Key.Item2} is declared more than once");
         var aliasClashes = g.Verbs.GroupBy(v => v.On).SelectMany(on =>
         {
@@ -43,8 +44,6 @@ public static class GrammarValidator
     private static IEnumerable<string> Dupes(string where, IEnumerable<string> names, string what) =>
         names.GroupBy(n => n).Where(x => x.Count() > 1)
             .Select(x => $"{where}: {what} '{x.Key}' is declared more than once");
-
-    private static string Sig(GrammarVerb v) => v.Signature();
 
     private static IEnumerable<string> ValidateVerb(
         GrammarVerb v, HashSet<string> known, HashSet<string> enums, Func<string, string, IEnumerable<string>> badRefs)

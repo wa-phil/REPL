@@ -13,7 +13,8 @@ public sealed class InteractiveCliTests : IDisposable
     private const string Shop = """
     using REPL.Attributes;
     namespace Shop;
-    [Node, StateSingleton] public sealed class Desk { [Verb] public static string Hello(string name) => $"hello {name}"; [Verb] public int Count() => 7; }
+    [Node] public enum Size { Small, Large }
+    [Node, StateSingleton] public sealed class Desk { [Verb] public static string Hello(string name) => $"hello {name}"; [Verb] public int Count() => 7; [Verb] public string Pick(Size s) => $"picked:{s}"; }
     """;
 
     private string Compile() => TestCompiler.Compile(_dir, "ShopCli", Shop);
@@ -71,18 +72,30 @@ public sealed class InteractiveCliTests : IDisposable
                 if not data: return buf.count(pattern) >= count
                 buf += data
         return False
+    def send(data, pause=0.3):
+        os.write(master, data)
+        time.sleep(pause)
     ok = wait_for(b"repl> ")
     time.sleep(0.8)                        # let the app switch the terminal to raw mode
-    os.write(master, b"his\t")             # Tab completes to "history " (unique)
-    time.sleep(0.3)
-    os.write(master, b"\r")
+    send(b"his\t")                         # Tab completes to "history " (unique)
+    send(b"\r")
     ok = ok and wait_for(b"   1  history")
-    ok = ok and wait_for(b"repl> ", 2)
-    os.write(master, b"\x1b[A")            # Up recalls "history "
-    time.sleep(0.3)
-    os.write(master, b"\r")
+    send(b"\x1b[A")                        # Up recalls "history "
+    send(b"\r")
     ok = ok and wait_for(b"   1  history", 2)
-    ok = ok and wait_for(b"repl> ", 3)
+    send(b"histx\x7fory\r")                # Backspace (0x7f) removes the x
+    ok = ok and wait_for(b"   1  history", 3)
+    send(b"abc\x03")                       # Ctrl-C cancels the line and the session survives
+    ok = ok and wait_for(b"^C")
+    send(b"pick\r")                        # an enum parameter opens a real menu
+    ok = ok and wait_for(b"filter:")
+    send(b"\x1b[B")                        # Down
+    send(b"\r")                            # Enter accepts Large
+    ok = ok and wait_for(b"picked:Large")
+    send(b"pick\r")
+    ok = ok and wait_for(b"filter:", 2)
+    send(b"\x1b", 1.0)                     # Esc cancels the menu (and so the command)
+    ok = ok and wait_for(b"cancelled")
     os.write(master, b"quit\r")
     try: code = p.wait(timeout=20)
     except subprocess.TimeoutExpired:
@@ -92,7 +105,7 @@ public sealed class InteractiveCliTests : IDisposable
     """;
 
     [UnixPythonFact]
-    public void PseudoTerminal_TabCompletionAndHistoryWorkWithRawKeys()
+    public void PseudoTerminal_TabHistoryBackspaceCtrlCAndMenusWorkWithRawKeys()
     {
         var script = Path.Combine(_dir, "pty_smoke.py");
         File.WriteAllText(script, PtyScript);
@@ -100,6 +113,8 @@ public sealed class InteractiveCliTests : IDisposable
         var (code, output, error) = ProcessRunner.Run("python3", ["-I", script, "dotnet", Repl, "interactive", "--assembly", Compile(), "--namespace", "Shop"], timeoutMs: 120_000);
 
         Assert.True(code == 0, output + error);
-        Assert.Equal(2, output.Split("   1  history").Length - 1);
+        Assert.Contains("picked:Large", output);
+        Assert.Contains("cancelled", output);
+        Assert.Contains("^C", output);
     }
 }

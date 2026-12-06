@@ -79,13 +79,15 @@ public static class CodeGenerator
         }));
 
     // A compiled switch over "Type.Signature": casts the receiver and arguments, collects out parameters, returns both.
+    private static IReadOnlySet<string> EnumNames(GrammaticalFile g) => g.Enums.Select(e => e.Name).ToHashSet();
+
     private static string Dispatcher(GrammaticalFile g) => Wrap($"public sealed class {DispatcherName} : IReplDispatcher",
         "    public DispatchResult Invoke(string type, string signature, object? target, object?[] args)\n    {\n" +
         "        switch (type + \".\" + signature)\n        {\n" +
-        string.Join("\n", g.Verbs.Select(Case)) +
+        string.Join("\n", g.Verbs.Select(v => Case(v, EnumNames(g)))) +
         "\n            default:\n                throw new ArgumentException($\"unknown verb {type}.{signature}\");\n        }\n    }");
 
-    private static string Case(GrammarVerb v)
+    private static string Case(GrammarVerb v, IReadOnlySet<string> enums)
     {
         var ps = v.OrderedParameters().Select((x, i) => (x.Param, x.IsOut, Index: i)).ToArray();
         var declarations = ps.Where(p => p.IsOut).Select(p => $"                {p.Param.Type} o{p.Index};");
@@ -94,7 +96,7 @@ public static class CodeGenerator
         var call = $"{receiver}.{Ident(v.Name)}({string.Join(", ", arguments)})";
         var hasReturn = v.Outputs.Any(o => o.Returns);
         var outs = string.Join(", ", ps.Where(p => p.IsOut).Select(p => $"o{p.Index}"));
-        return string.Join("\n", new[] { $"            case {Literal($"{v.On}.{v.Signature()}")}:", "            {" }
+        return string.Join("\n", new[] { $"            case {Literal($"{v.On}.{v.Signature(enums)}")}:", "            {" }
             .Concat(declarations)
             .Append(hasReturn ? $"                var r = (object?){call};" : $"                {call};")
             .Append($"                return new DispatchResult({(hasReturn ? "r" : "null")}, new object?[] {{ {outs} }});")
@@ -115,7 +117,7 @@ public static class CodeGenerator
     private static string[] NodeAnnotations(GrammaticalFile g, string name) =>
         g.Annotations.TryGetValue(name, out var a) ? a : [];
 
-    private static string Verb(GrammarVerb v)
+    private static string Verb(GrammarVerb v, IReadOnlySet<string> enums)
     {
         var parameters = v.OrderedParameters().Select(x => $"{(x.IsOut ? "out " : "")}{x.Param.Type} {Ident(x.Param.Name)}");
         var returns = v.Outputs.FirstOrDefault(o => o.Returns)?.Type ?? "void";
@@ -123,11 +125,11 @@ public static class CodeGenerator
             .Concat(v.Annotations.Contains("command") ? ["    [Command]"] : [])
             .Concat(AttributeLines(v.Annotations, "    "));
         var modifiers = v.Annotations.Contains("static") ? "public static" : "public";
-        return string.Join("\n", attributes.Append($"    {modifiers} {returns} {Ident(v.Name)}({string.Join(", ", parameters)}) => throw new NotImplementedException({Literal($"{v.On}.{v.Signature()}")});"));
+        return string.Join("\n", attributes.Append($"    {modifiers} {returns} {Ident(v.Name)}({string.Join(", ", parameters)}) => throw new NotImplementedException({Literal($"{v.On}.{v.Signature(enums)}")});"));
     }
 
     private static string Members(GrammaticalFile g, string name) =>
-        string.Join("\n\n", g.Verbs.Where(v => v.On == name).Select(Verb));
+        string.Join("\n\n", g.Verbs.Where(v => v.On == name).Select(v => Verb(v, EnumNames(g))));
 
     private static string Wrap(string head, string body) => body.Length == 0 ? $"{head}\n{{\n}}\n" : $"{head}\n{{\n{body}\n}}\n";
 
@@ -143,7 +145,7 @@ public static class CodeGenerator
                 f.Validator is null ? null : $"    [SemanticValidation(typeof({f.Validator.Split('.')[0]}), {Literal(f.Validator.Split('.')[1])})]",
                 $"    public {f.Type} {Ident(f.Name)} {{ get; {(f.Mutable ? "set" : "init")}; }} = default!;",
             }.OfType<string>()));
-        var body = string.Join("\n\n", fields.Concat(g.Verbs.Where(v => v.On == r.Name).Select(Verb)));
+        var body = string.Join("\n\n", fields.Concat(g.Verbs.Where(v => v.On == r.Name).Select(v => Verb(v, EnumNames(g)))));
         return Wrap(string.Join("\n", new[] { "[Node]" }.Concat(AttributeLines(NodeAnnotations(g, r.Name), "")).Append($"public sealed record {r.Name}")), body);
     }
 

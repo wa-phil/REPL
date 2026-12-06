@@ -38,11 +38,15 @@ public static class TypeNames
     private static readonly IReadOnlySet<string> ValueKeywords = BuiltIns.Except(["string", "object"]).ToHashSet();
 
     /// <summary>
-    /// The type with reference-type nullability annotations removed: `string?` and `List&lt;int&gt;?` lose the `?`, while
-    /// `int?` (a different C# type) keeps it. Verb signatures use this so annotations never change a verb's identity.
+    /// The type with reference-type nullability annotations removed: `string?` and `List&lt;int&gt;?` lose the `?`, while value-type
+    /// nullables (`int?`, and any name in <paramref name="valueTypes"/>, i.e. the graph's enums) keep it, being different C# types.
+    /// Verb signatures use this so annotations never change a verb's identity.
     /// </summary>
-    public static string Identity(string typeName) =>
-        Regex.Replace(typeName, @"([A-Za-z_]\w*|[>\]])\?", m => ValueKeywords.Contains(m.Groups[1].Value) || LibraryValueTypes.Contains(m.Groups[1].Value) ? m.Value : m.Groups[1].Value);
+    public static string Identity(string typeName, IReadOnlySet<string>? valueTypes = null) =>
+        Regex.Replace(typeName, @"([A-Za-z_]\w*|[>\]])\?", m => IsValue(m.Groups[1].Value, valueTypes) ? m.Value : m.Groups[1].Value);
+
+    private static bool IsValue(string identifier, IReadOnlySet<string>? valueTypes) =>
+        ValueKeywords.Contains(identifier) || LibraryValueTypes.Contains(identifier) || (valueTypes?.Contains(identifier) ?? false);
 
     /// <summary>Removes insignificant whitespace so equal types compare equal (<c>Dictionary&lt;string, int&gt;</c>).</summary>
     public static string Normalize(string typeName) => Regex.Replace(typeName, @"\s+", "");

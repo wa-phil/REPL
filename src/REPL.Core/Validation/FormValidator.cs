@@ -11,11 +11,14 @@ namespace REPL.Core;
 public static class FormValidator
 {
     public static IReadOnlyList<Violation> Validate(TypeGraph graph, Assembly? assembly) =>
+        Validate(graph, assembly, graph.Nodes.Where(n => n.Kind == TypeGraphKind.Enum).Select(n => n.Name).ToHashSet());
+
+    private static IReadOnlyList<Violation> Validate(TypeGraph graph, Assembly? assembly, IReadOnlySet<string> enums) =>
         graph.Nodes.Where(n => n.Kind == TypeGraphKind.Record)
-            .SelectMany(n => n.Fields.SelectMany(f => ValidateField(n.Name, f, assembly)))
+            .SelectMany(n => n.Fields.SelectMany(f => ValidateField(n.Name, f, assembly, enums)))
             .ToArray();
 
-    private static IEnumerable<Violation> ValidateField(string record, TypeGraphField field, Assembly? assembly)
+    private static IEnumerable<Violation> ValidateField(string record, TypeGraphField field, Assembly? assembly, IReadOnlySet<string> enums)
     {
         var where = $"{record}.{field.Name}";
         var badRegex = field.Regex is not null && !Compiles(field.Regex)
@@ -24,7 +27,7 @@ public static class FormValidator
         var nonString = field.Regex is not null && field.Type is not ("string" or "string?")
             ? [new Violation("REPL0301", $"{where}: regex constraint requires a string field, not '{field.Type}'")]
             : Array.Empty<Violation>();
-        return badRegex.Concat(nonString).Concat(ValidatorMethod(where, field, assembly));
+        return badRegex.Concat(nonString).Concat(ValidatorMethod(where, field, assembly, enums));
     }
 
     private static bool Compiles(string pattern)
@@ -33,7 +36,7 @@ public static class FormValidator
         catch (ArgumentException) { return false; }
     }
 
-    private static IEnumerable<Violation> ValidatorMethod(string where, TypeGraphField field, Assembly? assembly)
+    private static IEnumerable<Violation> ValidatorMethod(string where, TypeGraphField field, Assembly? assembly, IReadOnlySet<string> enums)
     {
         if (field.Validator is null || assembly is null) return [];
         var split = field.Validator.LastIndexOf('.');
@@ -44,12 +47,12 @@ public static class FormValidator
             .Where(m => m.Name == methodName).ToArray();
         return methods.Length == 0
             ? [new Violation("REPL0302", $"{where}: semantic validator '{field.Validator}' not found (needs a public static method)")]
-            : methods.Any(m => IsValidator(m, field.Type)) ? []
+            : methods.Any(m => IsValidator(m, field.Type, enums)) ? []
             : [new Violation("REPL0303", $"{where}: semantic validator '{field.Validator}' must have the signature bool {methodName}({field.Type})")];
     }
 
-    private static bool IsValidator(MethodInfo method, string fieldType) =>
+    private static bool IsValidator(MethodInfo method, string fieldType, IReadOnlySet<string> enums) =>
         method.ReturnType.FullName == "System.Boolean" &&
         method.GetParameters() is [var only] &&
-        TypeNames.Identity(TypeNames.NameOf(only.ParameterType)) == TypeNames.Identity(fieldType);
+        TypeNames.Identity(TypeNames.NameOf(only.ParameterType), enums) == TypeNames.Identity(fieldType, enums);
 }

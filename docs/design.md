@@ -49,8 +49,7 @@ REPL/
 | Mode | Purpose |
 |------|---------|
 | `REPL grammar`  | `--grammar g.json --out graph.json`: grammar → type graph. `--assembly a.dll --out spec.json`: extract the grammar from an implementation (reflection → grammar). |
-| `REPL diff`     | (add `--ignore-nullability` to compare as if reference-type nullability annotations did not exist) |
-| `REPL diff`     | `--grammar spec.json --assembly a.dll`: structured spec-vs-implementation diff in both directions; exits non-zero on drift. |
+| `REPL diff`     | `--grammar spec.json --assembly a.dll`: structured spec-vs-implementation diff in both directions; exits non-zero on drift. `--ignore-nullability` compares as if reference-type annotations did not exist. |
 | `REPL generate` | Generate compilable C# from a grammar/type graph. |
 | `REPL validate` | Read a project's compiled assembly via reflection, build the graph, and enforce rules. Exits non-zero (build error) on violation. |
 | `REPL interactive` | Runtime REPL: loads the graph and drives the interactive experience. |
@@ -186,8 +185,11 @@ Type strings are canonical (`TypeNames`): C# keywords, `T[]`, `G<A,B>` without s
 annotated reference types (`string?`, `List<string?>?`, `Dictionary<string,List<int>?>?`), the latter read from compiler metadata with
 `NullabilityInfoContext`. Oblivious code and non-null code are both written without `?`. A verb's **signature ignores reference-type
 nullability** (`Login(Credentials)` is `Login(Credentials?)`), so annotations never change a verb's identity; `int?` stays distinct.
-Consequences: annotated code diffs against an unannotated spec (use `diff --ignore-nullability`), and overloads that differ only by
-a nullable enum are rejected as colliding. `[Node]` structs are rejected.
+Value-type nullables keep their `?` because they are different CLR types: builtin keywords (`int?`), known library value types
+(`DateTime?`, `Guid?`, ...) and the graph's own enums (`Color?`), so `M(Color)` and `M(Color?)` are distinct verbs and a plain `Color`
+parameter does not implement a spec'd `Color?`. Consequences: annotated code diffs against an unannotated spec (use
+`diff --ignore-nullability`, which still distinguishes `Color` from `Color?`); `[Node]` structs, `Nullable<T>` of any other struct, and
+`ref`/`in` parameters are rejected at build time because the grammar and the generated dispatcher cannot express them.
 
 ## 8. `REPL interactive` (runtime)
 
@@ -203,7 +205,7 @@ included); arguments are collected by forms and menus, never typed inline. Built
 - **Forms** from runtime types plus graph metadata: bool/enum menus (flags enums multi-select), parsed scalars (anything with `TryParse`),
   regex and semantic validators (re-prompt on failure), nested records, lists, blank means none for `string?` and `T?`.
 - **Dispatch.** `IReplDispatcher` (in `REPL.Attributes`). `generate` emits a compiled `ReplDispatcher` (a switch over `Type.Signature`);
-  `--emit dispatcher` emits only that, for hand-written types. Without one the session uses `ReflectionDispatcher`. A dispatcher type
+  `--emit dispatcher` emits only that, for hand-written types (all node types must live in the namespace passed as `--namespace`). Without one the session uses `ReflectionDispatcher`. A dispatcher type
   from a different copy of REPL.Attributes is an error, not a silent fallback.
 - **State.** `[StateSingleton]` types are created once; flow-context records are keyed by (flow, type) and replaced by the newest value;
   other types remember their latest value. Starting a flow (`[FlowStart]` verb) or running a verb that is on exactly one flow's path
@@ -233,14 +235,13 @@ Standard .NET pattern — no custom MSBuild:
 
 ## 11. Terminal UI framework (runtime)
 
-The largest and most platform-risky surface.
+Implemented as described in §8. The decisions that differ from the original sketch:
 
-- **Raw terminal mode** — wrap cross-platform raw mode (`ioctl TCSA` on Unix,
-  `SetConsoleMode` on Windows) behind a `Terminal` abstraction with a graceful fallback to
-  line-input when raw mode is unavailable.
-- **Rendering** — ANSI escapes; implement the menu/form behaviors above.
-- **Testing** — unit-test the *logic* (filtering, selection wrap, truncation, completion
-  matches) separately from ANSI output so it runs without a real TTY.
+- **Raw mode** is `Console.ReadKey(intercept: true)` with `Console.TreatControlCAsInput` (so Ctrl-C cancels the line instead of raising SIGINT),
+  not hand-written `ioctl`/`SetConsoleMode`; redirected input falls back to `PlainPrompter`. Windows behaviour is untested.
+- **Rendering** uses relative ANSI moves only (never `Console.CursorLeft/Top`, which can query the terminal through stdin).
+- **Testing** drives the pure state machines with a scripted terminal, plus a real pseudo-terminal test (python `pty`, Unix only) that
+  sends Tab, Up, Backspace (0x7f), Ctrl-C and menu keys to the running tool.
 
 ## 12. Phased roadmap
 

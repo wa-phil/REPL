@@ -22,13 +22,18 @@ management on the part of a system's/project's maintainer.
 # REPL Tool #
 #REPL# is a single, multi-mode executable that consolidates the tooling that would otherwise be a separate
 "REPL Definition" tool:
-* `#REPL# grammar` - takes as input a typed grammar (JSON) and produces a type graph. This is used to bootstrap
-a type graph for new projects, and is built via the REPL SDK.
-* `#REPL# generate` - generates compilable C# from a grammar or type graph.
+* `#REPL# grammar` - takes as input a typed grammar (JSON) and produces a type graph (`--grammar g.json --out graph.json`), or
+extracts the grammar from a compiled implementation (`--assembly a.dll --out spec.json`).
+* `#REPL# diff` - compares a grammar (the specification) with a compiled assembly (the implementation) in both directions and
+exits non-zero on drift (`--ignore-nullability` for specs written before nullable annotations).
+* `#REPL# generate` - generates compilable C# from a grammar: types, a catalog for tab completion and forms, and a compiled
+dispatcher (`--emit types,catalog,dispatcher` selects parts).
 * `#REPL# validate` - reads a project's compiled assembly, builds the type graph, and enforces the properties/rules.
 Exits non-zero (build error) on any violation.
-* `#REPL# interactive` - the runtime REPL that loads the type graph and drives the interactive experience.
-* `#REPL# inspect` - non-interactive introspection and CRUD of flows on the type graph.
+* `#REPL# interactive` - the runtime REPL: loads an assembly, then offers commands with menus, forms, history and tab completion
+(`--assembly a.dll`; works on piped input too).
+* `#REPL# inspect` - non-interactive introspection of the graph and CRUD of flows in the grammar file
+(`inspect flows`, `inspect flow show|add|update|remove NAME --from X --to Y`).
 
 # Typed Grammar #
 The grammar defines the set of nouns and verbs that are used to construct other primitives.  Nouns form the basis of object 

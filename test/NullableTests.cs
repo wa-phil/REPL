@@ -72,8 +72,9 @@ public sealed class NullableTests : IDisposable
 
     private static GrammaticalFile WithoutAnnotations(GrammaticalFile g)
     {
-        g.Records.SelectMany(r => r.Fields).ToList().ForEach(f => f.Type = TypeNames.Identity(f.Type));
-        g.Verbs.SelectMany(v => v.Inputs.Concat(v.Outputs)).ToList().ForEach(p => p.Type = TypeNames.Identity(p.Type));
+        var enums = g.Enums.Select(e => e.Name).ToHashSet();
+        g.Records.SelectMany(r => r.Fields).ToList().ForEach(f => f.Type = TypeNames.Identity(f.Type, enums));
+        g.Verbs.SelectMany(v => v.Inputs.Concat(v.Outputs)).ToList().ForEach(p => p.Type = TypeNames.Identity(p.Type, enums));
         return g;
     }
 
@@ -130,7 +131,7 @@ public sealed class NullableTests : IDisposable
     }
 
     [Fact]
-    public void OverloadsThatCollideOnceNullabilityIsIgnored_AreRejected()
+    public void NullableEnumOverloads_AreDistinctVerbs_AndTheIgnoreSwitchKeepsThemApart()
     {
         var dll = Compile("""
         #nullable enable
@@ -139,8 +140,65 @@ public sealed class NullableTests : IDisposable
         [Node] public enum E { A }
         [Node] public sealed class C { [Verb] public int M(E e) => 0; [Verb] public int M(E? e) => 1; }
         """);
+        var graph = TestCompiler.Reflect(dll, "O");
 
-        Assert.Contains("overloads collide once reference-type nullability is ignored", Assert.Throws<GraphBuildException>(() => TestCompiler.Reflect(dll)).Errors.Single());
+        Assert.Equal(new[] { "M(E)", "M(E?)" }, graph.NodeByName("C")!.Verbs.Select(v => v.Signature));
+        Assert.Equal(new[] { "M(E)", "M(E?)" }, Assembly.LoadFrom(dll).GetType("O.C")!.GetMethods().Where(m => m.Name == "M").Select(RuntimeModel.Signature).OrderBy(x => x, StringComparer.Ordinal));
+        var spec = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize("""{ "enums": [ { "name": "E", "values": ["A"] } ], "nouns": ["C"], "verbs": [ { "name": "M", "on": "C", "inputs": [ { "name": "e", "type": "E" } ], "outputs": [ { "name": "r", "type": "int", "returns": true } ] } ] }"""));
+        Assert.Contains(GraphDiff.Compare(spec, graph, ignoreNullability: true), e => e.Message.Contains("not in spec") && e.Path.Contains("M(E?)"));
+    }
+
+    [Fact]
+    public void ValidateDoesNotAcceptAPlainEnumAsImplementingANullableEnumSpec()
+    {
+        var spec = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize("""
+        { "enums": [ { "name": "E", "values": ["A"] } ], "nouns": ["C"],
+          "annotations": { "C": ["flow-start:f"], "E": ["flow-tail:f"] },
+          "verbs": [ { "name": "M", "on": "C", "inputs": [ { "name": "e", "type": "E?" } ], "outputs": [ { "name": "r", "type": "E", "returns": true } ] } ] }
+        """));
+        var impl = TestCompiler.Reflect(Compile("""
+        using REPL.Attributes;
+        namespace P;
+        [Node] public enum E { A }
+        [Node] public sealed class C { [Verb] public E M(E e) => e; }
+        """), "P");
+
+        Assert.Contains(FlowValidator.Validate(impl, spec), v => v.Message.Contains("method C.M(E?)"));
+    }
+
+    [Fact]
+    public void OutArrays_AndAnnotatedElements_AreNamedWithoutCrashing_ParityWithTheRuntime()
+    {
+        var dll = Compile("""
+        #nullable enable
+        using System.Collections.Generic; using REPL.Attributes;
+        namespace A;
+        [Node] public sealed class Rec { }
+        [Node] public sealed class C { [Verb] public void M(out string[] a, out string?[] b, out Rec?[]? c, out List<string?> d, out int[] e) { a = []; b = []; c = null; d = new(); e = []; } }
+        """);
+        var graph = TestCompiler.Reflect(dll, "A");
+
+        Assert.Equal(new[] { "string[]", "string?[]", "Rec?[]?", "List<string?>", "int[]" }, graph.NodeByName("C")!.Verbs.Single().Params.Select(p => p.Type));
+        Assert.Equal(TypeGraphSerializer.Serialize(ReflectionGraphBuilder.Build(Assembly.LoadFrom(dll), "A")), TypeGraphSerializer.Serialize(graph));
+    }
+
+    [Fact]
+    public void RefAndInParameters_AreRejectedWithAClearError()
+    {
+        var dll = Compile("using System.Collections.Generic; using REPL.Attributes; namespace R; [Node] public sealed class C { [Verb] public void M(ref List<string> a, in int b) { } }");
+
+        var errors = Assert.Throws<GraphBuildException>(() => TestCompiler.Reflect(dll)).Errors;
+
+        Assert.Equal(2, errors.Count);
+        Assert.Contains("C.M(a): ref and in parameters are not supported", errors[0]);
+    }
+
+    [Fact]
+    public void NullableExternalStructs_AreRejected()
+    {
+        var dll = Compile("using System; using System.Drawing; using REPL.Attributes; namespace X; [Node] public sealed class C { [Verb] public void M(Guid? ok, TimeSpan? fine, ConsoleKey? e) { } [Verb] public void N(Point? p) { } }");
+
+        Assert.Contains("nullable external value type 'Point' is not supported", Assert.Throws<GraphBuildException>(() => TestCompiler.Reflect(dll)).Errors.Single());
     }
 
     [Fact]
@@ -184,8 +242,8 @@ public sealed class NullableTests : IDisposable
 
         new[] { generated, reflection }.ToList().ForEach(d =>
         {
-            Assert.Equal("Bobx2-Off", d.Invoke("Greeter", "Greet(string,int?,Mode)", greeter, ["Bob", 2, mode]).Value);
-            Assert.Equal("nobodyx1", d.Invoke("Greeter", "Greet(string,int?,Mode)", greeter, [null, null, null]).Value);
+            Assert.Equal("Bobx2-Off", d.Invoke("Greeter", "Greet(string,int?,Mode?)", greeter, ["Bob", 2, mode]).Value);
+            Assert.Equal("nobodyx1", d.Invoke("Greeter", "Greet(string,int?,Mode?)", greeter, [null, null, null]).Value);
             var look = d.Invoke("Greeter", "Look(string,out string)", greeter, [null]);
             Assert.Equal(false, look.Value);
             Assert.Null(look.Outs[0]);

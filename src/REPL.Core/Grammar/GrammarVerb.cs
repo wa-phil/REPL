@@ -31,9 +31,9 @@ public sealed class GrammarVerb
             .OrderBy(x => x.Param.Position ?? int.MaxValue)
             .ToArray();
 
-    /// <summary>The graph signature of this verb: name plus ordered, normalised parameter types (outs prefixed <c>out</c>).</summary>
-    public string Signature() =>
-        $"{Name}({string.Join(",", OrderedParameters().Select(x => (x.IsOut ? "out " : "") + TypeNames.Identity(TypeNames.Normalize(x.Param.Type))))})";
+    /// <summary>The graph signature: name plus ordered, normalised parameter types (outs prefixed <c>out</c>); <paramref name="enums"/> are the grammar's enum names.</summary>
+    public string Signature(IReadOnlySet<string>? enums = null) =>
+        $"{Name}({string.Join(",", OrderedParameters().Select(x => (x.IsOut ? "out " : "") + TypeNames.Identity(TypeNames.Normalize(x.Param.Type), enums)))})";
 
     /// <summary>Input parameters flowing into the verb.</summary>
     [JsonPropertyName("inputs")]

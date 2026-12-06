@@ -22,7 +22,7 @@ public static class NullableNames
         Name(property.PropertyType, new NullabilityInfoContext().Create(property), null);
 
     private static string Name(Type type, NullabilityInfo info, NullabilityState? top) =>
-        type.IsByRef ? Name(type.GetElementType()!, info.ElementType ?? info, top)
+        type.IsByRef ? Name(type.GetElementType()!, info, top)
         : type.IsGenericType && type.GetGenericTypeDefinition().FullName == "System.Nullable`1" ? TypeNames.NameOf(type)
         : type.IsArray ? Name(type.GetElementType()!, info.ElementType!, null) + "[]" + Mark(type, top ?? info.ReadState)
         : type.IsGenericType

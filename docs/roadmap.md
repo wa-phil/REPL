@@ -184,10 +184,11 @@ advisor review and by the gates themselves: `generate --emit` can emit the dispa
 flow context is keyed by (flow, type) so flows never leak into each other; flags enums are modelled as `None = 0` plus consecutive
 single bits and anything else is rejected; flow edits splice the original text (byte-exact add/remove) instead of re-serializing;
 `MetadataLoadContext` and runtime `NullabilityInfoContext` agree for reference types but not for `Nullable<T>`, so value nullables
-are named from the type; `[Node]` structs are rejected; the inspector always falls back to the tool's own `REPL.Attributes`.
+are named from the type; signatures are value-type aware (`Color?` stays distinct from `Color`, set from the graph's enums); `[Node]` structs are rejected; the inspector always falls back to the tool's own `REPL.Attributes`.
 
-Known limits: a nullable enum (`Color?`) is signature-identical to `Color` (overloads that differ only in that are rejected
-at build time); a file that already contains an empty `"annotations": {}`/`[]` loses it when the last flow annotation is removed
+Known limits: nullable value types other than builtins, library value types and enums (e.g. `Point?` of an external struct) are rejected;
+`ref`/`in` parameters and `[Node]` structs are rejected; generated dispatchers assume one namespace; no packed consumer has been run
+with a *generated* dispatcher (only with reflection dispatch); a file that already contains an empty `"annotations": {}`/`[]` loses it when the last flow annotation is removed
 (semantically identical); Windows console behaviour is untested; the pseudo-terminal test needs Unix and python3 (it reports
 "skipped", never silently passes, when they are missing); piped sessions echo prompts but not input; a long input line that wraps the
 terminal redraws only its last row.

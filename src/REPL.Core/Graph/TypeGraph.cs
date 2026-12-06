@@ -19,7 +19,9 @@ public sealed class TypeGraph : IEquatable<TypeGraph>
 
     public TypeGraph(IEnumerable<TypeGraphNode> nodes, IEnumerable<string>? externals = null)
     {
-        Nodes = (nodes ?? Array.Empty<TypeGraphNode>()).ToArray();
+        var all = (nodes ?? Array.Empty<TypeGraphNode>()).ToArray();
+        var enums = all.Where(n => n.Kind == TypeGraphKind.Enum).Select(n => n.Name).ToHashSet();
+        Nodes = all.Select(n => n.WithVerbs(n.Verbs.Select(v => v.WithValueTypes(enums)))).ToArray();
         Externals = (externals ?? []).Distinct().OrderBy(e => e, StringComparer.Ordinal).ToArray();
     }
 

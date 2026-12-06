@@ -66,12 +66,12 @@ public static class FlowEditor
         if (!declared.Contains(type)) return (null, $"unknown type '{type}' in '{spec}'");
         if (!spec.Contains('.')) return (new Endpoint(type, null), null);
         var verb = spec[(type.Length + 1)..];
-        var matches = g.Verbs.Select((v, i) => (v, i)).Where(x => x.v.On == type && (x.v.Name == verb || x.v.Signature() == verb)).ToArray();
+        var matches = g.Verbs.Select((v, i) => (v, i)).Where(x => x.v.On == type && (x.v.Name == verb || x.v.Signature(g.Enums.Select(e => e.Name).ToHashSet()) == verb)).ToArray();
         return matches.Length switch
         {
             1 => (new Endpoint(type, matches[0].i), null),
             0 => (null, $"{type} has no verb '{verb}'"),
-            _ => (null, $"{type}.{verb} is ambiguous; choose one of: {string.Join(", ", matches.Select(m => $"{type}.{m.v.Signature()}"))}"),
+            _ => (null, $"{type}.{verb} is ambiguous; choose one of: {string.Join(", ", matches.Select(m => $"{type}.{m.v.Signature(g.Enums.Select(e => e.Name).ToHashSet())}"))}"),
         };
     }
 

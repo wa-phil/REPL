@@ -39,6 +39,9 @@ public sealed class TypeGraphNode : IEquatable<TypeGraphNode>
         Verbs = (verbs ?? []).ToArray();
     }
 
+    public TypeGraphNode WithVerbs(IEnumerable<TypeGraphVerb> verbs) =>
+        new(Name, InEdges, OutEdges, Kind, Annotations, Fields, Values, verbs);
+
     /// <summary>All edges touching this node: incoming edges first, then outgoing.</summary>
     public IReadOnlyList<TypeGraphEdge> AllEdges => InEdges.Concat(OutEdges).ToArray();
 

@@ -104,13 +104,14 @@ public static class GraphDiff
 
     private static TypeGraph WithoutNullability(TypeGraph graph)
     {
+        var enums = graph.Nodes.Where(n => n.Kind == TypeGraphKind.Enum).Select(n => n.Name).ToHashSet();
         var nodes = graph.Nodes.Aggregate(new TypeGraphBuilder(), (b, n) =>
         {
             var withNode = n.Annotations.Aggregate(b.AddNode(n.Name, n.Kind), (acc, a) => acc.AddAnnotation(n.Name, a));
-            var withFields = n.Fields.Aggregate(withNode, (acc, f) => acc.AddField(n.Name, f with { Type = TypeNames.Identity(f.Type) }));
+            var withFields = n.Fields.Aggregate(withNode, (acc, f) => acc.AddField(n.Name, f with { Type = TypeNames.Identity(f.Type, enums) }));
             var withValues = n.Values.Aggregate(withFields, (acc, v) => acc.AddValue(n.Name, v));
             return n.Verbs.Aggregate(withValues, (acc, v) => acc.AddVerb(n.Name,
-                new TypeGraphVerb(v.Name, v.Params.Select(p => p with { Type = TypeNames.Identity(p.Type) }), v.ReturnType is null ? null : TypeNames.Identity(v.ReturnType), v.Aliases, v.Annotations)));
+                new TypeGraphVerb(v.Name, v.Params.Select(p => p with { Type = TypeNames.Identity(p.Type, enums) }), v.ReturnType is null ? null : TypeNames.Identity(v.ReturnType, enums), v.Aliases, v.Annotations)));
         });
         return graph.Externals.Aggregate(nodes, (b, e) => b.AddExternal(e)).Build();
     }

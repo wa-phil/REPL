@@ -27,8 +27,14 @@ public sealed class TypeGraphVerb : IEquatable<TypeGraphVerb>
     }
 
     /// <summary>Overload-distinguishing signature: name plus ordered parameter types.</summary>
+    private IReadOnlySet<string>? _valueTypes;
+
+    /// <summary>The same verb, with the graph's value-type names (enums) so `Color?` keeps its `?` in the signature.</summary>
+    public TypeGraphVerb WithValueTypes(IReadOnlySet<string> valueTypes) =>
+        new(Name, Params, ReturnType, Aliases, Annotations) { _valueTypes = valueTypes };
+
     public string Signature =>
-        $"{Name}({string.Join(",", Params.Select(p => (p.Role == TypeGraphRole.Out ? "out " : "") + TypeNames.Identity(p.Type)))})";
+        $"{Name}({string.Join(",", Params.Select(p => (p.Role == TypeGraphRole.Out ? "out " : "") + TypeNames.Identity(p.Type, _valueTypes)))})";
 
     public bool Equals(TypeGraphVerb? other) =>
         other is not null &&

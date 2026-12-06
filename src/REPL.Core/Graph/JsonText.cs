@@ -26,7 +26,9 @@ public static class JsonText
 
     public static JNode Parse(string text) => Value(text, Skip(text, 0)).Node;
 
-    private static int Skip(string s, int i) => i + s.Skip(i).TakeWhile(char.IsWhiteSpace).Count();
+    private static readonly Regex Space = new(@"\G\s*", RegexOptions.Compiled);
+
+    private static int Skip(string s, int i) => i + Space.Match(s, i).Length;
 
     private static (JNode Node, int Next) Value(string s, int i) =>
         s[i] == '{' ? Object(s, i)
