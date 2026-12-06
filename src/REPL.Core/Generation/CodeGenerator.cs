@@ -5,7 +5,13 @@ public sealed record GeneratedFile(string Name, string Content);
 
 /// <summary>Which outputs to emit. Consumers who write their own types ask for the catalog and dispatcher only.</summary>
 [Flags]
-public enum GenerateParts { Types = 1, Catalog = 2, Dispatcher = 4, All = 7 }
+public enum GenerateParts
+{
+    Types = 1, Catalog = 2, Dispatcher = 4, All = 7,
+
+    /// <summary>With Types: verbs are emitted as partial declarations with no body, so an unimplemented verb is a compile error (spec-first development).</summary>
+    Partial = 8,
+}
 
 /// <summary>
 /// Emits compilable, attribute-annotated C# from a grammar: reflecting the result rebuilds the grammar's graph
@@ -26,8 +32,9 @@ public static class CodeGenerator
         if (errors.Length > 0) throw new GrammarException(errors);
         g = g.Normalized();
         var header = $"{Header}namespace {ns};\n\n";
-        var nodes = g.Nouns.Select(n => (Name: n, Body: Noun(g, n)))
-            .Concat(g.Records.Select(r => (Name: r.Name, Body: Record(g, r))))
+        var partial = parts.HasFlag(GenerateParts.Partial);
+        var nodes = g.Nouns.Select(n => (Name: n, Body: Noun(g, n, partial)))
+            .Concat(g.Records.Select(r => (Name: r.Name, Body: Record(g, r, partial))))
             .Concat(g.Enums.Select(e => (Name: e.Name, Body: Enum(g, e))))
             .Select(x => new GeneratedFile($"{x.Name}.g.cs", header + x.Body));
         var validators = ValidatorTypes(g);
@@ -124,7 +131,7 @@ public static class CodeGenerator
     private static string[] NodeAnnotations(GrammaticalFile g, string name) =>
         g.Annotations.TryGetValue(name, out var a) ? a : [];
 
-    private static string Verb(GrammarVerb v, IReadOnlySet<string> enums)
+    private static string Verb(GrammarVerb v, IReadOnlySet<string> enums, bool partial)
     {
         var parameters = v.OrderedParameters().Select(x => $"{Suggestion(v.Annotations, x.Param.Name)}{(x.IsOut ? "out " : "")}{x.Param.Type} {Ident(x.Param.Name)}");
         var returns = v.Outputs.FirstOrDefault(o => o.Returns)?.Type ?? "void";
@@ -132,19 +139,22 @@ public static class CodeGenerator
             .Concat(v.Annotations.Contains("command") ? ["    [Command]"] : [])
             .Concat(AttributeLines(v.Annotations, "    "));
         var modifiers = v.Annotations.Contains("static") ? "public static" : "public";
-        return string.Join("\n", attributes.Append($"    {modifiers} {returns} {Ident(v.Name)}({string.Join(", ", parameters)}) => throw new NotImplementedException({Literal($"{v.On}.{v.Signature(enums)}")});"));
+        var signature = $"{returns} {Ident(v.Name)}({string.Join(", ", parameters)})";
+        return string.Join("\n", attributes.Append(partial
+            ? $"    {modifiers} partial {signature};"
+            : $"    {modifiers} {signature} => throw new NotImplementedException({Literal($"{v.On}.{v.Signature(enums)}")});"));
     }
 
-    private static string Members(GrammaticalFile g, string name) =>
-        string.Join("\n\n", g.Verbs.Where(v => v.On == name).Select(v => Verb(v, EnumNames(g))));
+    private static string Members(GrammaticalFile g, string name, bool partial) =>
+        string.Join("\n\n", g.Verbs.Where(v => v.On == name).Select(v => Verb(v, EnumNames(g), partial)));
 
     private static string Wrap(string head, string body) => body.Length == 0 ? $"{head}\n{{\n}}\n" : $"{head}\n{{\n{body}\n}}\n";
 
-    private static string Noun(GrammaticalFile g, string name) =>
+    private static string Noun(GrammaticalFile g, string name, bool partial) =>
         Wrap(string.Join("\n", new[] { "[Node]" }.Concat(AttributeLines(NodeAnnotations(g, name), "")).Append($"public partial class {name}")),
-            Members(g, name));
+            Members(g, name, partial));
 
-    private static string Record(GrammaticalFile g, GrammarRecord r)
+    private static string Record(GrammaticalFile g, GrammarRecord r, bool partial)
     {
         var fields = r.Fields.Select(f => string.Join("\n", new[]
             {
@@ -153,8 +163,8 @@ public static class CodeGenerator
                 f.Validator is null ? null : $"    [SemanticValidation(typeof({f.Validator.Split('.')[0]}), {Literal(f.Validator.Split('.')[1])})]",
                 $"    public {f.Type} {Ident(f.Name)} {{ get; {(f.Mutable ? "set" : "init")}; }} = default!;",
             }.OfType<string>()));
-        var body = string.Join("\n\n", fields.Concat(g.Verbs.Where(v => v.On == r.Name).Select(v => Verb(v, EnumNames(g)))));
-        return Wrap(string.Join("\n", new[] { "[Node]" }.Concat(AttributeLines(NodeAnnotations(g, r.Name), "")).Append($"public sealed record {r.Name}")), body);
+        var body = string.Join("\n\n", fields.Concat(g.Verbs.Where(v => v.On == r.Name).Select(v => Verb(v, EnumNames(g), partial))));
+        return Wrap(string.Join("\n", new[] { "[Node]" }.Concat(AttributeLines(NodeAnnotations(g, r.Name), "")).Append($"public sealed partial record {r.Name}")), body);
     }
 
     private static string Enum(GrammaticalFile g, GrammarEnum e)
