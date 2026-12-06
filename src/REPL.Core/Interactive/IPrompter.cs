@@ -27,7 +27,7 @@ public sealed class TerminalPrompter(ITerminal terminal) : IPrompter
     public string? Command(string prompt, IReadOnlyList<string> history, Completer? completer) =>
         LineReader.Read(terminal, prompt, history, completer);
 
-    public string? Line(string prompt) => LineReader.Read(terminal, prompt, [], null);
+    public string? Line(string prompt) => LineReader.Read(terminal, prompt, [], null, escapeCancels: true);
 
     public IReadOnlyList<string>? Choose(string title, IReadOnlyList<string> items, bool multi)
     {

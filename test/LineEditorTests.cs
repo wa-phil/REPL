@@ -162,4 +162,28 @@ public sealed class LineEditorTests
         }
         finally { File.Delete(path); }
     }
+
+    [Fact]
+    public void Escape_IsAnOutcomeOfTheEditor_ButOnlyAFormFieldActsOnIt()
+    {
+        Assert.Equal(EditOutcome.Escaped, LineEditor.Empty.Apply(Keys.Esc, [], null).Outcome);
+
+        var field = new ScriptedTerminal(Keys.Script("abc", Keys.Esc));
+        Assert.Null(LineReader.Read(field, "> ", [], null, escapeCancels: true));
+
+        var command = new ScriptedTerminal(Keys.Script("ab", Keys.Esc, "c", Keys.Enter));
+        Assert.Equal("abc", LineReader.Read(command, "> ", [], null));
+    }
+
+    [Fact]
+    public void ARequiredFormField_CanBeLeftWithEscape_AndTheRetryMessageSaysSo()
+    {
+        var term = new ScriptedTerminal(Keys.Script(Keys.Enter, Keys.Esc));
+        var forms = new FormRunner(new TerminalPrompter(term), new FormContext(new TypeGraphBuilder().Build(), typeof(int).Assembly));
+
+        var result = forms.Read(typeof(int), "count");
+
+        Assert.False(result.Ok);
+        Assert.Contains("is not a valid int (Esc or Ctrl-D cancels)", term.Output.ToString());
+    }
 }

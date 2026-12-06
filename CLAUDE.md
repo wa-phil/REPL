@@ -41,7 +41,8 @@ and `generate` modes:
 
 - **Build:** `dotnet build REPL.slnx`
 - **Test:** `dotnet test REPL.slnx`
-- **Run:** `dotnet run --project src/REPL.csproj -- <mode> [options]` (`REPL` with no mode prints usage)
+- **Tools:** `dotnet build tools/tools.sln -c Release` (all tools; see `tools/README.md`)
+- **Run:** `dotnet run --project src/REPL.csproj -- <mode> [options]` (`REPL` with no mode starts an interactive session; `--help` prints usage; the full reference is `commands.md`)
 - **Docs:** `docs/roadmap.md` is the current plan and status; `docs/conventions.md` is enforced by `test/ConventionTests.cs`.
 
 ## Build order

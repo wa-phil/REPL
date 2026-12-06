@@ -105,6 +105,46 @@ public sealed class CommandLineSpecTests : IDisposable
         Assert.Contains("REPL", Strings(doc.GetProperty("examples")));
     }
 
+    // ---- Debug and Release shape closures differently; the inference must not care ----
+
+    private const string ToyProgram = """
+    using System.Collections.Generic; using Mono.Options; using Mono.Options.Describe;
+    namespace Toy;
+    public static class Cli
+    {
+        static string? input; static readonly List<string> tags = []; static bool verbose; static string? hidden;
+        public static OptionSet Set() => new()
+        {
+            { "input|i=", "The input.", v => input = v }, { "tag=", "A tag.", v => tags.Add(v) },
+            { "verbose|V", "Chatty.", v => verbose = v != null }, { "hidden=", "Unread.", v => hidden = v },
+        };
+        [CliMode("run", "Run it.", IsDefault = true)] public static int Run() => Total(() => tags.Count) + new[] { 1 }.Length;
+        static int Total(System.Func<int> count) => (input?.Length ?? 0) + count();
+        [CliMode("quiet", "Quiet.")] public static int Quiet() => verbose ? 1 : 0;
+    }
+    """;
+
+    [Fact]
+    public void DebugAndReleaseCompilations_GiveTheSameDescription()
+    {
+        string Describe(Microsoft.CodeAnalysis.OptimizationLevel level)
+        {
+            var dll = TestCompiler.Compile(_dir, $"Toy{level}{Guid.NewGuid():N}", [("Toy.cs", ToyProgram)], level, TestCompiler.ToolDll);
+            var type = System.Reflection.Assembly.LoadFrom(dll).GetType("Toy.Cli")!;
+            var set = (OptionSet)type.GetMethod("Set")!.Invoke(null, null)!;
+            return OptionSetDescriber.Describe(set, type, new CliMeta("toy", "1", "s", "d", [], [])).ToJson();
+        }
+
+        var debug = Describe(Microsoft.CodeAnalysis.OptimizationLevel.Debug);
+        var release = Describe(Microsoft.CodeAnalysis.OptimizationLevel.Release);
+
+        Assert.Equal(debug, release);
+        var doc = JsonDocument.Parse(release).RootElement;
+        Assert.Equal(new[] { "--input", "--tag" }, Strings(doc.GetProperty("modes").EnumerateArray().Single(m => m.GetProperty("name").GetString() == "run").GetProperty("options")));
+        Assert.Equal(new[] { "run" }, Strings(Option(doc, "--tag").GetProperty("repeatableIn")));
+        Assert.Empty(Strings(Option(doc, "--hidden").GetProperty("modes")));
+    }
+
     // ---- the IL walker, on a toy program ----
 
     public static class ToyCli

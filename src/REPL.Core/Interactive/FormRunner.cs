@@ -125,7 +125,7 @@ public sealed class FormRunner(IPrompter prompter, FormContext context)
 
     private Attempt Retry(string problem)
     {
-        prompter.Print("  " + problem);
+        prompter.Print($"  {problem} (Esc or Ctrl-D cancels)");
         return new Attempt(null);
     }
 

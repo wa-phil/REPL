@@ -46,14 +46,9 @@ REPL/
 
 `REPL` is a single, multi-mode executable. Entrypoints:
 
-| Mode | Purpose |
-|------|---------|
-| `REPL grammar`  | `--grammar g.json --out graph.json`: grammar → type graph. `--assembly a.dll --out spec.json`: extract the grammar from an implementation (reflection → grammar). |
-| `REPL diff`     | `--grammar spec.json --assembly a.dll`: structured spec-vs-implementation diff in both directions; exits non-zero on drift. `--ignore-nullability` compares as if reference-type annotations did not exist. |
-| `REPL generate` | Generate compilable C# from a grammar/type graph. |
-| `REPL validate` | Read a project's compiled assembly via reflection, build the graph, and enforce rules. Exits non-zero (build error) on violation. |
-| `REPL interactive` | Runtime REPL: loads the graph and drives the interactive experience. |
-| `REPL inspect`  | Non-interactive introspection/CRUD of flows and the graph. |
+The modes, their switches, which options each mode accepts, value kinds and exit codes are in the generated [commands.md](../commands.md), the single reference
+(it is produced from the code by `tools/CommandsMD`, so it cannot disagree with it). In short: `interactive` (the default), `grammar`, `diff`, `generate`,
+`validate`, `inspect`, and `commands` (describe the command line).
 
 The CLI surface is parsed with the vendored `Mono.Options` (`MonoOptions/Mono.Options.cs`), not `System.CommandLine`.
 

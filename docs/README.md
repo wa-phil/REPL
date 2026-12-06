@@ -8,8 +8,8 @@ Design and planning documents for the REPL SDK.
 | [plan.md](plan.md) | Bring-up sequence and build order: the module dependency graph, milestone-based milestones (M0–M8), critical path, parallelization, and risks. |
 | [roadmap.md](roadmap.md) | Current plan and status: evaluation, the revised gated step sequence (supersedes plan.md's milestone order), decisions taken, and per-step evidence. |
 | [encodings.md](encodings.md) | The encoding language (`[Encoding]`): paths, lists, maps, escaping, canonical spelling, and what reads it. |
-| [commands.md](commands.md) | REPL's command line as a man page in markdown. **Generated**: `commands.json` by `REPL commands`, then `commands.md` by `tools/CommandsMD`. |
-| [commands.json](commands.json) | The machine-readable command-line description that `commands.md` is rendered from. |
+| [../commands.md](../commands.md) | REPL's command line as a man page in markdown, at the repository root. **Generated** from `REPL.dll` by `tools/CommandsMD` (REPL's `commands.json` is not kept). |
+| [../tools/README.md](../tools/README.md) | The tools folder: one explicitly named folder per tool, built from `tools/tools.sln`; how tools are built spec first. |
 | [rules.md](rules.md) | Writing validation rules: JSON templates, plugin assemblies, the contract, and the built-in codes. |
 | [conventions.md](conventions.md) | Coding conventions for `src/`, enforced by `test/ConventionTests.cs`. |
 

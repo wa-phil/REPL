@@ -1,6 +1,6 @@
 namespace REPL.Core;
 
-public enum EditOutcome { Continue, Submitted, Cancelled, EndOfInput }
+public enum EditOutcome { Continue, Submitted, Cancelled, EndOfInput, Escaped }
 
 public sealed record EditStep(LineEditor Editor, EditOutcome Outcome);
 
@@ -21,6 +21,7 @@ public sealed record LineEditor(string Buffer, int Cursor, int? HistoryIndex, st
         var next = key.Key switch
         {
             ConsoleKey.Enter => new EditStep(this, EditOutcome.Submitted),
+            ConsoleKey.Escape => new EditStep(this, EditOutcome.Escaped),
             ConsoleKey.C when ctrl => new EditStep(Empty, EditOutcome.Cancelled),
             ConsoleKey.D when ctrl => Buffer.Length == 0 ? new EditStep(this, EditOutcome.EndOfInput) : Plain(Delete()),
             ConsoleKey.Backspace => Plain(Cursor == 0 ? this : Set(Buffer.Remove(Cursor - 1, 1), Cursor - 1)),

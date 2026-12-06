@@ -54,6 +54,7 @@ public sealed class ConsumerBuildFixture : IDisposable
     public void Dispose() => Directory.Delete(Root, recursive: true);
 }
 
+[Collection("ReleaseBuilds")]
 public sealed class ConsumerBuildTests(ConsumerBuildFixture fixture) : IClassFixture<ConsumerBuildFixture>
 {
     [Fact]

@@ -12,7 +12,10 @@ public static class TestCompiler
 
     public static string ToolDll => typeof(REPL.Core.RuleSet).Assembly.Location;
 
-    public static string Compile(string directory, string assemblyName, IEnumerable<(string Name, string Content)> files, params string[] extraReferences)
+    public static string Compile(string directory, string assemblyName, IEnumerable<(string Name, string Content)> files, params string[] extraReferences) =>
+        Compile(directory, assemblyName, files, OptimizationLevel.Debug, extraReferences);
+
+    public static string Compile(string directory, string assemblyName, IEnumerable<(string Name, string Content)> files, OptimizationLevel level, params string[] extraReferences)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Append(AttributesDll).Concat(extraReferences)
@@ -21,7 +24,7 @@ public static class TestCompiler
             assemblyName,
             files.Select(f => CSharpSyntaxTree.ParseText(f.Content, path: f.Name)),
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: level));
         var dll = Path.Combine(directory, $"{assemblyName}.dll");
         var result = compilation.Emit(dll);
         Assert.True(result.Success, string.Join("\n", result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));

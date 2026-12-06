@@ -23,6 +23,7 @@ public sealed class ToolsBuild
 }
 
 /// <summary>tools/CommandsMD: spec first, generated partial types, hand-written bodies, and the REPL gates over all three.</summary>
+[Collection("ReleaseBuilds")]
 public sealed class ToolTests : IDisposable
 {
     private const string Tool = "CommandsMD";
