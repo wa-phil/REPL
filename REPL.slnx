@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/REPL.csproj" />
+    <Project Path="src/REPL.Attributes/REPL.Attributes.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/REPL.Tests.csproj" />

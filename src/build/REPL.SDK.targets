@@ -1,0 +1,16 @@
+<Project>
+
+  <PropertyGroup>
+    <ReplValidate Condition="'$(ReplValidate)' == ''">true</ReplValidate>
+    <ReplToolDll>$(MSBuildThisFileDirectory)../tools/net10.0/REPL.dll</ReplToolDll>
+  </PropertyGroup>
+
+  <!-- Post-compilation rule enforcement: any violation exits non-zero and fails the build. -->
+  <Target Name="ReplValidate" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(ReplValidate)' == 'true'">
+    <ItemGroup>
+      <_ReplRef Include="@(ReferencePath)" Condition="'%(ReferencePath.FrameworkReferenceName)' == ''" />
+    </ItemGroup>
+    <Exec Command="dotnet &quot;$(ReplToolDll)&quot; validate --assembly &quot;$(TargetPath)&quot; --references &quot;@(_ReplRef->'%(FullPath)', ';')&quot;" />
+  </Target>
+
+</Project>

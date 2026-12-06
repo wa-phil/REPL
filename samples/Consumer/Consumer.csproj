@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="REPL.SDK" Version="0.1.0" />
+  </ItemGroup>
+
+  <!-- broken/ holds a deliberate rule violation; build with -p:Broken=true to see REPL fail the build. -->
+  <ItemGroup>
+    <Compile Remove="broken\**" />
+    <Compile Include="broken\Broken.cs" Condition="'$(Broken)' == 'true'" />
+  </ItemGroup>
+
+</Project>

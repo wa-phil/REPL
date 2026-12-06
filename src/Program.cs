@@ -23,6 +23,7 @@ class Program
     static string? assembly;
     static string? outPath;
     static string? ns;
+    static string? references;
 
     static string Version()
     {
@@ -45,7 +46,8 @@ class Program
             Console.Error.WriteLine($"Assembly not found: {assembly}");
             return null;
         }
-        return ReflectionGraphBuilder.Build(System.Reflection.Assembly.LoadFrom(Path.GetFullPath(assembly)), ns);
+        using var inspector = AssemblyInspector.Open(assembly, references?.Split(';', StringSplitOptions.RemoveEmptyEntries));
+        return ReflectionGraphBuilder.Build(inspector.Assembly, ns);
     }
 
     static int ExtractGrammarCommand()
@@ -57,6 +59,18 @@ class Program
         WriteGraphArtifact(outPath, spec, "grammar.json");
         Console.WriteLine($"REPL grammar: extracted {reflected.Nodes.Count} nodes — wrote {outPath}");
         return 0;
+    }
+
+    static int ValidateCommand()
+    {
+        var reflected = ReflectGraph();
+        if (reflected is null) return 2;
+        var violations = CommandTypeValidator.Validate(reflected);
+        violations.ToList().ForEach(v => Console.Error.WriteLine(v));
+        Console.WriteLine(violations.Count == 0
+            ? $"REPL validate: {reflected.Nodes.Count} nodes, no violations."
+            : $"REPL validate: {violations.Count} violation(s).");
+        return violations.Count == 0 ? 0 : 1;
     }
 
     static int Fail(string message)
@@ -134,6 +148,7 @@ class Program
             { "graph|G=", "Path to a type graph JSON artifact.", v => graph = v },
             { "assembly|a=", "Path to the compiled assembly.", v => assembly = v },
             { "out|o=", "Output path (file or directory).", v => outPath = v },
+            { "references|r=", "Semicolon-separated extra dependency assemblies (with --assembly).", v => references = v },
             { "namespace|n=", "Only include [Node] types in this namespace (with --assembly).", v => ns = v },
         };
 
@@ -156,8 +171,7 @@ class Program
                 Stub("generate", "M4", $"--grammar {grammar} --graph {graph} --out {outPath}");
                 break;
             case "validate":
-                Stub("validate", "M5", $"--assembly {assembly} --graph {graph}");
-                break;
+                return ValidateCommand();
             case "interactive":
                 Stub("interactive", "M7", $"--graph {graph} --assembly {assembly}");
                 break;
