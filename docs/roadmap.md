@@ -3,6 +3,23 @@
 ## Context
 You asked for an evaluation of the recorded plan (`docs/plan.md`, `docs/design.md`, `CLAUDE.md`), the git history and the progress so far. You also asked which changes would get this implemented correctly, with high validation, in reasonable time. This is a read-only review. I did not run `dotnet build` or `dotnet test`, because plan mode bars it. "M0–M3 green" was confirmed at Step 0: 10 tests pass; running `dotnet test REPL.slnx` is step 0.
 
+## Status
+
+| Step | State | Evidence |
+|------|-------|----------|
+| 0 Baseline | done | 10 tests green at start; smoke test no longer hardcodes a path |
+| 1 Graph model | done | kinds, fields, enum values, aliases, ordered params, annotations; mutation tests break equivalence |
+| 1b Reverse path + diff | done | `grammar --assembly`, `diff`; each single mutation yields exactly one diff entry |
+| 2 Attributes | done | `REPL.Attributes` (plural namespace: `REPL.Attribute` would shadow `System.Attribute`); attribute-driven reflection |
+| 3 Build integration | done | `REPL.SDK` package + `.targets`; sample consumer fails then passes `dotnet build`; `REPL.Attributes` is a second csproj in the same package |
+| 4 Validators | done | REPL0001–0303 with golden-text tests (see design §7.1) |
+| 5 Codegen | done (slice + catalog) | grammar → generate → Roslyn compile → reflect → equal, over `samples/` corpus; `ReplCatalog` for tab completion/forms. Dispatchers wait for the runtime |
+| 6 Inspect, docs | done | `inspect` report; docs refreshed |
+| later | not started | `interactive` terminal UI; richer `inspect` CRUD of flows |
+
+Decisions taken: definition of "implemented and reachable" as recommended (design §7.1); single package with `REPL.Attributes` as a
+second project; `MetadataLoadContext` for consumer assemblies; terminal UI deferred.
+
 ## Verdict
 The plan's shape is sound. The value proposition is build-time validation, so validators come first and the terminal UI is independent. The build order anchored on the graph is also right.
 

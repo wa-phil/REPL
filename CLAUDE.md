@@ -4,9 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-M0 skeleton is built. `REPL.slnx` at the repo root, implementation in `src/` (one `.csproj`), tests in
-`test/`. The `REPL` executable is a stub that dispatches to `grammar`, `generate`, `validate`,
-`interactive`, and `inspect` modes; real logic is added per the phases below.
+Steps 0–6 of `docs/roadmap.md` are done (see its status table): `REPL.slnx` at the repo root, `src/REPL.csproj`
+(the `REPL` tool + `REPL.Core`, packed as the `REPL.SDK` NuGet package), `src/REPL.Attributes/` (the attribute
+assembly consumers compile against, shipped in the same package), and `test/`. Modes `grammar`, `diff`,
+`generate`, `validate` and `inspect` are implemented; `interactive` (terminal UI) is deferred and still a stub.
 
 ## What this is
 
@@ -20,11 +21,12 @@ and `generate` modes:
   property violations are **build errors**. This lets an agentic inner loop iterate on keeping all rules
   true without manual context management.
 
-## Commands (M0 skeleton)
+## Commands
 
 - **Build:** `dotnet build REPL.slnx`
 - **Test:** `dotnet test REPL.slnx`
-- **Run (stub):** `dotnet run --project src/REPL.csproj -- <mode> [options]`
+- **Run:** `dotnet run --project src/REPL.csproj -- <mode> [options]` (`REPL` with no mode prints usage)
+- **Docs:** `docs/roadmap.md` is the current plan and status; `docs/conventions.md` is enforced by `test/ConventionTests.cs`.
 
 ## Build order
 

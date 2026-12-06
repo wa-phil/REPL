@@ -65,6 +65,30 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public void Inspect_SampleGrammar_ListsNodesAndVerbs()
+    {
+        var (code, output, _) = Run("inspect", "--grammar", Path.Combine(Samples, "login.json"));
+
+        Assert.Equal(0, code);
+        Assert.Contains("noun User", output);
+        Assert.Contains("Login(Credentials) -> Session  aliases: SignIn", output);
+        Assert.Contains("enum Role", output);
+        Assert.Contains("Flows (0)", output);
+    }
+
+    [Fact]
+    public void Inspect_ShowsFlowPaths()
+    {
+        var (_, output, _) = Run("inspect", "--grammar", Path.Combine(Samples, "corpus", "flows.json"));
+
+        Assert.Contains("signup: heads S; tails E", output);
+        Assert.Contains("S -> E", output);
+    }
+
+    [Fact]
+    public void Inspect_NoInput_ExitsTwo() => Assert.Equal(2, Run("inspect").Code);
+
+    [Fact]
     public void Grammar_MissingArgs_ExitsTwo() => Assert.Equal(2, Run("grammar").Code);
 
     [Fact]

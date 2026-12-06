@@ -105,7 +105,7 @@ human has to perform to achieve various ends.
 |------|---------|
 | [CLAUDE.md](CLAUDE.md) | Guidance for Claude Code when working with this repository (architecture, build-time rules). |
 | [README.md](README.md) | This document: feature overview and the core concepts behind the REPL SDK. |
-| [REPL.sln](REPL.sln) | Solution file at the repo root, referencing the project(s) in `src/`. |
+| [REPL.slnx](REPL.slnx) | Solution file at the repo root, referencing the project(s) in `src/`. |
 | [.gitignore](.gitignore) | Files and patterns to exclude from version control (build artifacts, IDE settings, secrets). |
 
 ## Sub-directories

@@ -26,10 +26,11 @@ the README's separate `REPLDef` concept described — grammar→graph→code —
 REPL/
 ├── REPL.slnx           # solution at the repo root (.NET 10 native solution format)
 ├── src/
-│   └── REPL.csproj     # single project; SDK core + attributes + REPL multi-mode exe + .targets
-│       ├── REPL.Core/      #   canonical graph model, grammar model, code gen, validators
-│       ├── REPL.Attribute/ #   attributes applied by consumers
-│       └── Program.cs      #   the multi-mode tool (grammar, generate, validate, interactive, inspect)
+│   ├── REPL.csproj     # packs as REPL.SDK: the REPL multi-mode exe + REPL.Core + build/REPL.SDK.targets
+│   │   ├── REPL.Core/      #   graph model, grammar model, reflection, validators, code generation
+│   │   └── Program.cs      #   the multi-mode tool (grammar, diff, generate, validate, inspect, interactive)
+│   ├── REPL.Attributes/    # separate csproj, same package: the attribute assembly consumers compile against
+│   └── build/REPL.SDK.targets  # post-compilation `REPL validate` hook (AfterTargets=CopyFilesToOutputDirectory)
 └── test/
     └── REPL.Tests.csproj
 ```
@@ -47,13 +48,14 @@ REPL/
 
 | Mode | Purpose |
 |------|---------|
-| `REPL grammar`  | Read a typed grammar (JSON) and produce the canonical type graph. |
+| `REPL grammar`  | `--grammar g.json --out graph.json`: grammar → type graph. `--assembly a.dll --out spec.json`: extract the grammar from an implementation (reflection → grammar). |
+| `REPL diff`     | `--grammar spec.json --assembly a.dll`: structured spec-vs-implementation diff in both directions; exits non-zero on drift. |
 | `REPL generate` | Generate compilable C# from a grammar/type graph. |
 | `REPL validate` | Read a project's compiled assembly via reflection, build the graph, and enforce rules. Exits non-zero (build error) on violation. |
 | `REPL interactive` | Runtime REPL: loads the graph and drives the interactive experience. |
 | `REPL inspect`  | Non-interactive introspection/CRUD of flows and the graph. |
 
-Use `System.CommandLine` (added as a package dependency) for the CLI surface.
+The CLI surface is parsed with the vendored `Mono.Options` (`MonoOptions/Mono.Options.cs`), not `System.CommandLine`.
 
 ### Inputs and outputs
 
@@ -78,7 +80,7 @@ A directed graph with one node per user-defined type:
 Serialize this graph as JSON so the grammar-built graph and the reflection-built graph are
 **structurally identical**. Provide deterministic serialization and a strong equality/hash so
 tests can assert the two graphs are equal. This fidelity is the linchpin of the whole SDK
-(see §11).
+(see §12 phase 0 and §14).
 
 ### 4.2 Grammar model
 
@@ -115,7 +117,7 @@ Input: a grammar or graph artifact. Emits **compilable C#** for the graph-driven
 
 The generated code must be **compileable and attribute-annotated**, so the consumer's later
 `validate` step has real types to reflect over, and so the reflection-built graph matches the
-grammar-built graph (§11).
+grammar-built graph (§4.1, §12).
 
 Scaffold mode (`--scaffold <name>`) can emit a starter grammar plus minimal types.
 
@@ -137,8 +139,10 @@ Grammar is JSON. A draft shape:
 }
 ```
 
-Refine with: required fields, enum options, aliases, and any flow/state annotations that live
-in the grammar vs. in source attributes.
+Implemented additions: verbs take `annotations` (`command`, `static`, `flow-start:F`, `flow-tail:F`); the top-level
+`annotations` map attaches node annotations by type name (`state:singleton`, `state:flow:F`, `flow-start:F`, `flow-tail:F`);
+record fields take `regex`, `validator` ("Type.Method") and `mutable`. Outputs must set exactly one of `returns` / `out`.
+`GrammarValidator` rejects duplicate or dangling names, enum receivers and ambiguous verbs before any graph is built.
 
 ## 7. Validation engine (`REPL validate`)
 
@@ -159,6 +163,19 @@ order below so errors compound usefully.
 
 Each validator returns structured violations (flow id, missing nodes/methods, topological
 order) so the printer formats them identically to the README's contract.
+
+### 7.1 Rule codes (implemented)
+
+| Code | Rule |
+|------|------|
+| REPL0001 / REPL0002 | Commands: unknown parameter/return/field type; ambiguous alias. |
+| REPL0100 / 0101 / 0102 | Flows: incomplete implementation (missing types/methods listed head→tail); tail unreachable; head or tail missing. |
+| REPL0200–0204 | State: singleton+context; flow not named; unknown flow named; context not a record; mutable context field. |
+| REPL0300–0303 | Forms: invalid regex; regex on a non-string; validator method not found; wrong validator signature. |
+
+"Implemented and reachable": the expected graph (the grammar, via `validate --grammar`; else the implementation itself) defines each
+flow's shortest head→tail path; every type and method on it must exist in the reflected implementation.
+Violations print as `REPL : error CODE: message` so MSBuild's `Exec` turns each into a build error.
 
 ## 8. `REPL interactive` (runtime)
 
@@ -183,8 +200,9 @@ assembly and reports flows, paths, and graph structure in a machine- or human-re
 
 Standard .NET pattern — no custom MSBuild:
 
-- Package ships a `.targets` that adds a `<Target AfterTargets="Compile">` invoking
-  `REPL validate $(TargetPath)` with the consumer's config.
+- Package ships `build/REPL.SDK.targets`, which adds a target `AfterTargets="CopyFilesToOutputDirectory"` invoking
+  `dotnet REPL.dll validate --assembly $(TargetPath) --references <non-framework references>`. The assembly is loaded with
+  `MetadataLoadContext` (no code runs, no locks); attributes are matched by full name.
 - `REPL` exiting non-zero fails the build → rule violations surface as errors → tight agentic
   inner loop.
 - Bound the reflection pass (assembly-size limit, timeout) to avoid slow/hanging builds.
@@ -240,4 +258,4 @@ UI (§11) is a parallel, independent track.
 
 - Grammar JSON schema details (§6).
 - Whether the `grammar` mode should additionally accept a C# declarative grammar (currently JSON only).
-- Exact `System.CommandLine` command/subcommand wiring and output formats.
+- Exact output formats for each mode (currently plain text; violations use MSBuild canonical `error CODE:` lines).

@@ -1,10 +1,8 @@
-﻿// REPL SDK — M0 skeleton.
-//
-// Single multi-mode executable. Modes: grammar, generate, validate, interactive, inspect.
-// Grammar mode is implemented (M2); the others remain stubs that report intent until their phase.
+﻿// REPL SDK — single multi-mode executable. Modes: grammar, diff, generate, validate, inspect
+// (implemented) and interactive (stub; terminal UI is deferred).
 //
 // All command-line parsing is delegated to the vendored Mono.Options library
-// (src/MonoOptions/Mono.Options.cs): the first leftover (non-option) argument
+// (MonoOptions/Mono.Options.cs at the repo root): the first leftover (non-option) argument
 // is the mode, and each mode's flags are registered on the shared OptionSet.
 //
 // Parsed values live in static fields (not locals): C# definite-assignment
@@ -102,6 +100,26 @@ class Program
             ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
             return 1;
         }
+    }
+
+    static int InspectCommand()
+    {
+        TypeGraph? target;
+        try
+        {
+            target = !string.IsNullOrEmpty(grammar) && File.Exists(grammar) ? GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar)))
+                : !string.IsNullOrEmpty(graph) && File.Exists(graph) ? TypeGraphSerializer.Deserialize(File.ReadAllText(graph))
+                : !string.IsNullOrEmpty(assembly) ? ReflectGraph()
+                : null;
+        }
+        catch (GrammarException ex)
+        {
+            ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
+            return 1;
+        }
+        if (target is null) return Fail("inspect requires one existing input: --grammar <file>, --graph <file>, or --assembly <dll>.");
+        Console.Write(InspectReport.Render(target));
+        return 0;
     }
 
     static int Fail(string message)
@@ -206,8 +224,7 @@ class Program
                 Stub("interactive", "M7", $"--graph {graph} --assembly {assembly}");
                 break;
             case "inspect":
-                Stub("inspect", "M8", $"--assembly {assembly} --graph {graph}");
-                break;
+                return InspectCommand();
             default:
                 Console.WriteLine($"REPL {Version()} — read, evaluate, print, loop.");
                 Console.WriteLine("Usage: REPL <grammar|diff|generate|validate|interactive|inspect> [options]");

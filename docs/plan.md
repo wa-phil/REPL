@@ -1,6 +1,6 @@
 # REPL SDK — Plan and Bring-Up Sequence
 
-> Operational companion to [design.md](design.md). Not yet the final plan; evolve as design matures.
+> Operational companion to [design.md](design.md). The milestone ordering here is superseded by [roadmap.md](roadmap.md), which carries the current status; M0–M3 below are historical.
 
 ## 1. Dependency graph (drives build order)
 
@@ -23,7 +23,7 @@ check is the **equivalence invariant**: the grammar-built graph and the reflecti
 ## 2. Bring-up sequence (milestones, tightest loop first)
 
 **M0 — First build works (unblocks everything).**
-`REPL.sln` + `src/REPL.csproj` (net10.0, Exe) + a stub `REPL` that prints `--version`; a bare test
+`REPL.slnx` + `src/REPL.csproj` (net10.0, Exe) + a stub `REPL` that prints `--version`; a bare test
 project. Verify `dotnet build` and `dotnet test` on this machine.
 → *Milestone:* a green skeleton build.
 
