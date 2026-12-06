@@ -1,0 +1,75 @@
+using System.Diagnostics;
+
+namespace REPL.Tests;
+
+/// <summary>End-to-end CLI checks: exit codes and output for the grammar, extract and diff modes.</summary>
+public sealed class CliTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("repl-cli").FullName;
+    private static readonly string Samples = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "samples"));
+    private const string Namespace = "REPL.Tests.Sample";
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private static (int Code, string Out, string Err) Run(params string[] args)
+    {
+        var info = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
+        new[] { Path.Combine(AppContext.BaseDirectory, "REPL.dll") }.Concat(args).ToList().ForEach(info.ArgumentList.Add);
+        using var p = Process.Start(info)!;
+        var err = p.StandardError.ReadToEndAsync();
+        var output = p.StandardOutput.ReadToEnd();
+        p.WaitForExit(60_000);
+        return (p.ExitCode, output, err.Result);
+    }
+
+    private string TestAssembly => Path.Combine(AppContext.BaseDirectory, "REPL.Tests.dll");
+
+    [Fact]
+    public void Grammar_SampleGrammar_WritesGraph()
+    {
+        var (code, _, _) = Run("grammar", "--grammar", Path.Combine(Samples, "login.json"), "--out", Path.Combine(_dir, "g.json"));
+
+        Assert.Equal(0, code);
+        Assert.Contains("\"nodes\"", File.ReadAllText(Path.Combine(_dir, "g.json")));
+    }
+
+    [Fact]
+    public void Grammar_InvalidGrammar_ExitsOneWithErrors()
+    {
+        var bad = Path.Combine(_dir, "bad.json");
+        File.WriteAllText(bad, """{ "nouns": ["A"], "verbs": [ { "name": "V", "on": "Nope" } ] }""");
+
+        var (code, _, err) = Run("grammar", "--grammar", bad, "--out", Path.Combine(_dir, "g.json"));
+
+        Assert.Equal(1, code);
+        Assert.Contains("receiver 'Nope'", err);
+    }
+
+    [Fact]
+    public void Grammar_MissingArgs_ExitsTwo() => Assert.Equal(2, Run("grammar").Code);
+
+    [Fact]
+    public void ExtractThenDiff_IsClean()
+    {
+        var spec = Path.Combine(_dir, "spec.json");
+        Assert.Equal(0, Run("grammar", "--assembly", TestAssembly, "--namespace", Namespace, "--out", spec).Code);
+
+        var (code, output, _) = Run("diff", "--grammar", spec, "--assembly", TestAssembly, "--namespace", Namespace);
+
+        Assert.Equal(0, code);
+        Assert.Contains("matches spec", output);
+    }
+
+    [Fact]
+    public void Diff_DriftedSpec_ExitsOneAndNamesTheDifference()
+    {
+        var spec = Path.Combine(_dir, "spec.json");
+        Run("grammar", "--assembly", TestAssembly, "--namespace", Namespace, "--out", spec);
+        File.WriteAllText(spec, File.ReadAllText(spec).Replace("\"Admin\"", "\"Root\""));
+
+        var (code, _, err) = Run("diff", "--grammar", spec, "--assembly", TestAssembly, "--namespace", Namespace);
+
+        Assert.Equal(1, code);
+        Assert.Contains("Role", err);
+    }
+}

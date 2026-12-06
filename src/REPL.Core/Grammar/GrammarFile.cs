@@ -34,5 +34,12 @@ public sealed class GrammaticalFile
         ?? throw new JsonException("Grammar file deserialized to null.");
 
     /// <summary>Serializes a grammar document back to JSON.</summary>
-    public string Serialize() => JsonSerializer.Serialize(this);
+    public string Serialize() => JsonSerializer.Serialize(this, Canonical);
+
+    // Indented, nulls omitted: stable, diffable output for extracted specs.
+    private static readonly JsonSerializerOptions Canonical = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
 }

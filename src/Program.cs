@@ -22,6 +22,7 @@ class Program
     static string? graph;
     static string? assembly;
     static string? outPath;
+    static string? ns;
 
     static string Version()
     {
@@ -32,8 +33,62 @@ class Program
     static void Stub(string mode, string step, string detail) =>
         Console.WriteLine($"[stub] {mode}: {detail}  ({step})");
 
+    static TypeGraph? ReflectGraph()
+    {
+        if (string.IsNullOrEmpty(assembly) || string.IsNullOrEmpty(ns))
+        {
+            Console.Error.WriteLine("--assembly <dll> and --namespace <ns> are required together.");
+            return null;
+        }
+        if (!File.Exists(assembly))
+        {
+            Console.Error.WriteLine($"Assembly not found: {assembly}");
+            return null;
+        }
+        return ReflectionGraphBuilder.Build(System.Reflection.Assembly.LoadFrom(Path.GetFullPath(assembly)), ns);
+    }
+
+    static int ExtractGrammarCommand()
+    {
+        var reflected = ReflectGraph();
+        if (reflected is null || string.IsNullOrEmpty(outPath))
+            return reflected is null ? 2 : Fail("extracting a grammar requires --out <file>.");
+        var spec = GrammarFromGraphBuilder.Build(reflected).Serialize();
+        WriteGraphArtifact(outPath, spec, "grammar.json");
+        Console.WriteLine($"REPL grammar: extracted {reflected.Nodes.Count} nodes — wrote {outPath}");
+        return 0;
+    }
+
+    static int Fail(string message)
+    {
+        Console.Error.WriteLine(message);
+        return 2;
+    }
+
+    static int DiffCommand()
+    {
+        if (string.IsNullOrEmpty(grammar) || !File.Exists(grammar))
+            return Fail("diff requires an existing --grammar <file>.");
+        var implementation = ReflectGraph();
+        if (implementation is null) return 2;
+        TypeGraph specGraph;
+        try { specGraph = GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar))); }
+        catch (GrammarException ex)
+        {
+            ex.Errors.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
+            return 1;
+        }
+        var entries = GraphDiff.Compare(specGraph, implementation);
+        entries.ToList().ForEach(e => Console.Error.WriteLine($"error: {e}"));
+        Console.WriteLine(entries.Count == 0
+            ? "REPL diff: implementation matches spec."
+            : $"REPL diff: {entries.Count} difference(s).");
+        return entries.Count == 0 ? 0 : 1;
+    }
+
     static int GrammarCommand()
     {
+        if (!string.IsNullOrEmpty(assembly)) return ExtractGrammarCommand();
         if (string.IsNullOrEmpty(grammar) || string.IsNullOrEmpty(outPath))
         {
             Console.Error.WriteLine("grammar mode requires --grammar <file> and --out <file>.");
@@ -61,10 +116,10 @@ class Program
         return 0;
     }
 
-    static void WriteGraphArtifact(string outPath, string json)
+    static void WriteGraphArtifact(string outPath, string json, string defaultName = "graph.json")
     {
         if (!outPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-            outPath = Path.Combine(outPath, "graph.json");
+            outPath = Path.Combine(outPath, defaultName);
         var dir = Path.GetDirectoryName(outPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         File.WriteAllText(outPath, json);
@@ -79,6 +134,7 @@ class Program
             { "graph|G=", "Path to a type graph JSON artifact.", v => graph = v },
             { "assembly|a=", "Path to the compiled assembly.", v => assembly = v },
             { "out|o=", "Output path (file or directory).", v => outPath = v },
+            { "namespace|n=", "Namespace whose public types are the nodes (with --assembly).", v => ns = v },
         };
 
         var leftover = set.Parse(args);
@@ -94,6 +150,8 @@ class Program
         {
             case "grammar":
                 return GrammarCommand();
+            case "diff":
+                return DiffCommand();
             case "generate":
                 Stub("generate", "M4", $"--grammar {grammar} --graph {graph} --out {outPath}");
                 break;
@@ -108,7 +166,7 @@ class Program
                 break;
             default:
                 Console.WriteLine($"REPL {Version()} — read, evaluate, print, loop.");
-                Console.WriteLine("Usage: REPL <grammar|generate|validate|interactive|inspect> [options]");
+                Console.WriteLine("Usage: REPL <grammar|diff|generate|validate|interactive|inspect> [options]");
                 break;
         }
 
