@@ -5,6 +5,16 @@ public sealed partial record CommandCatalog
     /// <summary>The whole catalog as a man page in markdown: name, synopsis, description, modes, options, exit status, examples. Deterministic.</summary>
     public partial string RenderMarkdown() => string.Join("\n\n", Sections()) + "\n";
 
+    private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>The catalog as commands.json, in exactly the shape and order the describer writes it (no trailing newline).</summary>
+    public partial string ToJson() => System.Text.Json.JsonSerializer.Serialize(this, JsonOptions);
+
     private IEnumerable<string> Sections() =>
         new[] { $"# {Markdown.Text(Program)}(1)", Section("NAME", $"{Markdown.Span(Program)} — {Markdown.Text(Summary)}" + (string.IsNullOrWhiteSpace(Version) ? "" : $" (version {Markdown.Text(Version)})")),
                 Section("SYNOPSIS", Markdown.Block(Modes.Select(m => m.Synopsis).Where(s => s.Length > 0).DefaultIfEmpty(Program))),

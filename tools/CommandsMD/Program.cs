@@ -16,25 +16,30 @@ class Program
     static bool showVersion;
     static bool showHelp;
     [Encoding("path(file,*.json)")] static string? input;
-    [Encoding("path(file)")] static string? output;
+    [Encoding("path(assembly)")] static string? assembly;
+    [Encoding("path(file)")] static string? json;
+    [Encoding("path(file)")] static string? markdown;
 
     static OptionSet BuildOptionSet() => new()
     {
         { "version|v", "Print the version and exit.", v => showVersion = v != null },
         { "help|h|?", "Print usage and exit.", v => showHelp = v != null },
-        { "input|i=", "The commands.json to read, as written by `REPL commands`.", v => input = v },
-        { "output|o=", "Where to write the markdown; standard output when omitted.", v => output = v },
+        { "input|i=", "An existing commands.json to read, as written by `REPL commands` or by this tool. Give this or --assembly.", v => input = v },
+        { "assembly|a=", "A program to describe by reflection over its Mono.Options usage: it links the shared describer and has static BuildOptionSet() and Meta() methods. Give this or --input.", v => assembly = v },
+        { "json|j=", "Write the commands.json here.", v => json = v },
+        { "markdown|m=", "Write the man page here. With neither --json nor --markdown, the man page goes to standard output.", v => markdown = v },
     };
 
     static string Version() => typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.1.0.0";
 
     static CliMeta Meta() => new("CommandsMD", Version(),
-        "Render a commands.json command-line description as a man page in markdown.",
-        "Reads the JSON that `REPL commands` generates by reflection over a program's Mono.Options usage, and writes a man-page-style markdown document: "
-        + "name, synopsis, description, one section per mode with its options, a table of every switch, exit status and examples. "
+        "Describe a program's command line by reflection and render it as a man page in markdown.",
+        "Describes a program's command line and renders it as a man page in markdown. Given an assembly, it reflects over how the program uses Mono.Options "
+        + "(the same inference `REPL commands` uses) and can write the commands.json, the markdown, or both; given a commands.json it only renders. "
         + "The output is deterministic, so it can be checked in and diffed.",
-        [(0, "Success."), (1, "The input is not a valid commands.json."), (2, "Usage error: an unknown option, a missing --input, or an unreadable file.")],
-        ["CommandsMD --input docs/commands.json --output docs/commands.md",
+        [(0, "Success."), (1, "The input is not a valid commands.json, or the assembly cannot be described."),
+         (2, "Usage error: an unknown option, neither or both of --assembly and --input, or an unreadable file.")],
+        ["CommandsMD --assembly src/bin/Release/net10.0/REPL.dll --markdown commands.md",
          "CommandsMD describe > tools/CommandsMD/spec/commands.json"]);
 
     static CommandLineDescription Describe() => OptionSetDescriber.Describe(BuildOptionSet(), typeof(Program), Meta());
@@ -48,25 +53,27 @@ class Program
             if (showHelp || rest.FirstOrDefault() == "help") return Usage();
             return rest.FirstOrDefault() switch
             {
-                null or "render" => RenderCommand(),
+                null or "generate" => GenerateCommand(),
                 "describe" => DescribeCommand(),
-                var other => Fail($"Unknown mode '{other}'. Modes: render (the default), describe."),
+                var other => Fail($"Unknown mode '{other}'. Modes: generate (the default), describe."),
             };
         }
         catch (OptionException ex) { return Fail(ex.Message); }
         catch (FileNotFoundException ex) { return Fail(ex.Message); }
         catch (JsonException ex) { Console.Error.WriteLine($"CommandsMD: {ex.Message}"); return 1; }
+        catch (InvalidOperationException ex) { Console.Error.WriteLine($"CommandsMD: {ex.Message}"); return 1; }
     }
 
-    [CliMode("render", "Read a commands.json and write the markdown man page.", IsDefault = true,
-        Synopsis = "CommandsMD [render] --input FILE [--output FILE]",
-        Examples = ["CommandsMD --input docs/commands.json --output docs/commands.md"])]
-    static int RenderCommand()
+    [CliMode("generate", "Produce commands.json and/or the markdown man page from a program's assembly or from an existing commands.json.", IsDefault = true,
+        Synopsis = "CommandsMD [generate] (--assembly DLL | --input FILE) [--json FILE] [--markdown FILE]",
+        Examples = ["CommandsMD --assembly src/bin/Release/net10.0/REPL.dll --markdown commands.md", "CommandsMD --assembly App.dll --json commands.json --markdown commands.md", "CommandsMD --input commands.json"])]
+    static int GenerateCommand()
     {
-        if (string.IsNullOrEmpty(input)) return Fail("--input is required.");
-        var markdown = Catalog.Load(input).RenderMarkdown();
-        if (string.IsNullOrEmpty(output)) Console.Write(markdown);
-        else File.WriteAllText(output, markdown);
+        if (string.IsNullOrEmpty(input) == string.IsNullOrEmpty(assembly)) return Fail("give exactly one of --assembly and --input.");
+        var catalog = string.IsNullOrEmpty(assembly) ? Catalog.Load(input!) : Catalog.Reflect(assembly);
+        if (!string.IsNullOrEmpty(json)) File.WriteAllText(json, catalog.ToJson() + "\n");
+        if (!string.IsNullOrEmpty(markdown)) File.WriteAllText(markdown, catalog.RenderMarkdown());
+        if (string.IsNullOrEmpty(json) && string.IsNullOrEmpty(markdown)) Console.Write(catalog.RenderMarkdown());
         return 0;
     }
 
@@ -81,7 +88,7 @@ class Program
     {
         var d = Describe();
         Console.WriteLine($"{d.Meta.Program} {Version()} — {d.Meta.Summary}");
-        Console.WriteLine("Usage: CommandsMD [render|describe] [options]");
+        Console.WriteLine("Usage: CommandsMD [generate|describe] [options]");
         d.Options.ToList().ForEach(o => Console.WriteLine($"  {string.Join(", ", o.Switches)}{(o.TakesValue == "none" ? "" : $" <{o.ValueName}>")}  {o.Description}"));
         return 0;
     }

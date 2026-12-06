@@ -130,7 +130,7 @@ REPL commands [--out FILE]
 **Examples**
 
 ```text
-REPL commands --out docs/commands.json
+REPL commands --out commands.json
 ```
 
 ### `diff`
@@ -214,5 +214,5 @@ REPL grammar --assembly App.dll --out spec/app.json
 REPL
 REPL --assembly bin/Debug/net10.0/App.dll
 REPL validate --assembly App.dll --grammar spec/app.json
-REPL commands --out docs/commands.json
+REPL commands --out commands.json
 ```

@@ -29,7 +29,7 @@ public sealed class ToolTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("repl-tool").FullName;
     private static readonly string Repl = Path.Combine(AppContext.BaseDirectory, "REPL.dll");
     private static readonly string ToolDir = Path.Combine(ToolsBuild.Root, Tool);
-    private static readonly string Docs = Path.Combine(ConsumerBuildFixture.RepoRoot, "docs");
+    private static readonly string RootPage = Path.Combine(ConsumerBuildFixture.RepoRoot, "commands.md");
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
@@ -55,7 +55,7 @@ public sealed class ToolTests : IDisposable
         Directory.GetDirectories(ToolsBuild.Root).Where(d => Directory.GetFiles(d, "*.csproj").Length == 1).Select(d => Path.GetFileName(d)!).OrderBy(n => n, StringComparer.Ordinal);
 
     [Fact]
-    public void EveryTool_HasACommandsMdAtItsRoot_RenderedFromItsOwnDescribe()
+    public void EveryTool_HasACommandsMdAtItsRoot_GeneratedFromItsOwnAssembly_AndEveryValueTakingOptionIsEncoded()
     {
         var tools = ToolNames().ToArray();
         Assert.Contains(Tool, tools);
@@ -63,14 +63,17 @@ public sealed class ToolTests : IDisposable
         tools.ToList().ForEach(name =>
         {
             var page = Path.Combine(ToolsBuild.Root, name, "commands.md");
-            Assert.True(File.Exists(page), $"tools/{name}/commands.md is missing. Generate it: dotnet tools/{name}/bin/Release/net10.0/{name}.dll describe > tools/{name}/spec/commands.json && dotnet tools/{Tool}/bin/Release/net10.0/{Tool}.dll -i tools/{name}/spec/commands.json -o tools/{name}/commands.md");
-            var described = ProcessRunner.Dotnet([ToolsBuild.Dll(name), "describe"]);
-            Assert.True(described.Code == 0, $"{name} must support a `describe` mode: {described.Err}");
-            var json = Path.Combine(_dir, $"{name}.commands.json");
-            File.WriteAllText(json, described.Out);
-            var rendered = RunTool("--input", json).Out;
-            Assert.True(File.ReadAllText(page).ReplaceLineEndings() == rendered.ReplaceLineEndings(), $"tools/{name}/commands.md is out of date with the tool's own command line; regenerate it from `{name} describe`.");
-            Assert.StartsWith($"# {name}(1)", rendered);
+            var fresh = Path.Combine(_dir, $"{name}.md");
+            var json = Path.Combine(_dir, $"{name}.json");
+            Assert.True(File.Exists(page), $"tools/{name}/commands.md is missing. Generate it: dotnet tools/{Tool}/bin/Release/net10.0/{Tool}.dll --assembly tools/{name}/bin/Release/net10.0/{name}.dll --markdown tools/{name}/commands.md");
+            var run = RunTool("--assembly", ToolsBuild.Dll(name), "--markdown", fresh, "--json", json);
+            Assert.True(run.Code == 0, $"{name} must be describable (static BuildOptionSet(), Meta() and [CliMode] methods): {run.Err}");
+            Assert.True(File.ReadAllText(page).ReplaceLineEndings() == File.ReadAllText(fresh).ReplaceLineEndings(), $"tools/{name}/commands.md is out of date with the tool's real command line; regenerate it with the command above.");
+            Assert.StartsWith($"# {name}(1)", File.ReadAllText(fresh));
+            var unencoded = System.Text.Json.JsonDocument.Parse(File.ReadAllText(json)).RootElement.GetProperty("options").EnumerateArray()
+                .Where(o => o.GetProperty("takesValue").GetString() != "none" && o.GetProperty("encoding").ValueKind == System.Text.Json.JsonValueKind.Null)
+                .Select(o => o.GetProperty("switches")[0].GetString());
+            Assert.Empty(unencoded);
         });
     }
 
@@ -130,22 +133,60 @@ public sealed class ToolTests : IDisposable
     // ---- the pipeline ----
 
     [Fact]
-    public void CommandsMd_IsWhatTheToolMakesOfCommandsJson_AndCommandsJsonIsWhatREPLGeneratesNow()
+    public void TheRootCommandsMd_IsWhatTheToolMakesOfTheREPLAssembly()
     {
-        var piped = Path.Combine(_dir, "from-repl.md");
-        var json = Path.Combine(_dir, "from-repl.json");
-        Assert.Equal(0, ProcessRunner.Dotnet([Repl, "commands", "--out", json]).Code);
+        var fresh = Path.Combine(_dir, "fresh.md");
 
-        Assert.Equal(0, RunTool("--input", json, "--output", piped).Code);
+        Assert.Equal(0, RunTool("--assembly", Repl, "--markdown", fresh).Code);
 
-        Assert.True(File.ReadAllText(Path.Combine(Docs, "commands.md")).ReplaceLineEndings() == File.ReadAllText(piped).ReplaceLineEndings(),
-            $"docs/commands.md is out of date. Regenerate: dotnet run --project src/REPL.csproj -- commands --out docs/commands.json && dotnet tools/{Tool}/bin/Release/net10.0/{Tool}.dll -i docs/commands.json -o docs/commands.md");
+        Assert.True(File.ReadAllText(RootPage).ReplaceLineEndings() == File.ReadAllText(fresh).ReplaceLineEndings(),
+            $"commands.md is out of date with REPL's command line. Regenerate: dotnet build src/REPL.csproj -c Release && dotnet tools/{Tool}/bin/Release/net10.0/{Tool}.dll --assembly src/bin/Release/net10.0/REPL.dll --markdown commands.md");
     }
 
     [Fact]
-    public void ThePageHasTheManPageSections_InOrder()
+    public void AnAssemblyGivesTheJsonAndTheMarkdown_AndTheJsonIsExactlyWhatREPLPrints()
     {
-        var md = File.ReadAllText(Path.Combine(Docs, "commands.md"));
+        var json = Path.Combine(_dir, "a.json");
+        var md = Path.Combine(_dir, "a.md");
+
+        Assert.Equal(0, RunTool("--assembly", Repl, "--json", json, "--markdown", md).Code);
+
+        Assert.Equal(ProcessRunner.Dotnet([Repl, "commands"]).Out, File.ReadAllText(json));
+        Assert.Equal(File.ReadAllText(md), RunTool("--input", json).Out);
+        Assert.Equal(File.ReadAllText(md), RunTool("--assembly", Repl).Out);
+    }
+
+    [Fact]
+    public void JsonOnly_AndMarkdownOnly_WriteJustThatFile()
+    {
+        var json = Path.Combine(_dir, "only.json");
+        var md = Path.Combine(_dir, "only.md");
+
+        var onlyJson = RunTool("--assembly", Repl, "--json", json);
+        var onlyMd = RunTool("--assembly", Repl, "--markdown", md);
+
+        Assert.Equal(0, onlyJson.Code);
+        Assert.Equal("", onlyJson.Out);
+        Assert.Equal(0, onlyMd.Code);
+        Assert.Equal("", onlyMd.Out);
+        Assert.StartsWith("{", File.ReadAllText(json));
+        Assert.StartsWith("# REPL(1)", File.ReadAllText(md));
+    }
+
+    [Fact]
+    public void ReflectingAndReSerialising_ReproducesTheDescribersTextForTheToolItself()
+    {
+        var json = Path.Combine(_dir, "self.json");
+
+        Assert.Equal(0, RunTool("--assembly", ToolsBuild.Dll(Tool), "--json", json).Code);
+
+        Assert.Equal(File.ReadAllText(Path.Combine(ToolDir, "spec", "commands.json")), File.ReadAllText(json));
+    }
+
+    [Fact]
+    public void ThePage_HasTheManPageSections_InOrder()
+    {
+        var md = File.ReadAllText(RootPage);
         var headings = Regex.Matches(md, @"^## (.+)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToArray();
 
         Assert.StartsWith("# REPL(1)", md);
@@ -156,8 +197,8 @@ public sealed class ToolTests : IDisposable
     }
 
     [Fact]
-    public void ToolWritesToStandardOutput_WhenNoOutputIsGiven() =>
-        Assert.StartsWith("# REPL(1)", RunTool("--input", Path.Combine(Docs, "commands.json")).Out);
+    public void WithNeitherJsonNorMarkdown_TheManPageGoesToStandardOutput() =>
+        Assert.StartsWith("# REPL(1)", RunTool("--assembly", Repl).Out);
 
     // ---- markdown escaping ----
 
@@ -203,6 +244,13 @@ public sealed class ToolTests : IDisposable
         File.WriteAllText(broken, "{ not json");
 
         Assert.Equal(2, RunTool().Code);
+        Assert.Equal(2, RunTool("--assembly", Repl, "--input", bad).Code);
+        Assert.Equal(2, RunTool("--assembly", Path.Combine(_dir, "missing.dll")).Code);
+        Assert.Equal(1, RunTool("--assembly", bad).Code);
+        Assert.Contains("is not a managed assembly", RunTool("--assembly", bad).Err);
+        var attributes = typeof(REPL.Attributes.NodeAttribute).Assembly.Location;
+        Assert.Equal(1, RunTool("--assembly", attributes).Code);
+        Assert.Contains("has no [CliMode] methods", RunTool("--assembly", attributes).Err);
         Assert.Equal(2, RunTool("--input", Path.Combine(_dir, "missing.json")).Code);
         Assert.Equal(2, RunTool("--bogus").Code);
         Assert.Equal(2, RunTool("frobnicate").Code);
@@ -225,13 +273,13 @@ public sealed class ToolTests : IDisposable
     [Fact]
     public void REPL_LoadsTheToolAndRunsItsGeneratedVerbsAsCommands()
     {
-        var input = $"load {ToolsBuild.Dll(Tool)}\ncatalog load\n{Path.Combine(Docs, "commands.json")}\ncommandcatalog rendermarkdown\nquit\n";
+        var input = $"load {ToolsBuild.Dll(Tool)}\ncatalog reflect\n{Repl}\ncommandcatalog rendermarkdown\nquit\n";
 
         var (code, output, error) = ProcessRunner.Dotnet([Repl], input);
 
         Assert.True(code == 0, output + error);
-        Assert.Contains("loaded CommandsMD: 5 node(s), 2 command(s)", output);
-        Assert.Contains("(flow: render)", output);
+        Assert.Contains("loaded CommandsMD: 5 node(s), 4 command(s)", output);
+        Assert.Contains("(flow: generate)", output);
         Assert.Contains("# REPL(1)", output);
         Assert.Contains("## EXIT STATUS", output);
     }

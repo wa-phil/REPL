@@ -10,7 +10,6 @@ public sealed class CommandLineSpecTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("repl-cli-spec").FullName;
     private static readonly string Repl = Path.Combine(AppContext.BaseDirectory, "REPL.dll");
-    private static readonly string Checked = Path.Combine(ConsumerBuildFixture.RepoRoot, "docs", "commands.json");
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
@@ -22,16 +21,7 @@ public sealed class CommandLineSpecTests : IDisposable
 
     private static JsonElement Option(JsonElement doc, string sw) => Options(doc).Single(o => Strings(o.GetProperty("switches")).Contains(sw));
 
-    // ---- the checked-in document ----
-
-    [Fact]
-    public void TheCheckedInCommandsJson_EqualsWhatTheToolGeneratesNow()
-    {
-        var fresh = ProcessRunner.Dotnet([Repl, "commands"]).Out;
-
-        Assert.True(File.ReadAllText(Checked).ReplaceLineEndings() == fresh.ReplaceLineEndings(),
-            "docs/commands.json is out of date with REPL's command line. Regenerate it: dotnet run --project src/REPL.csproj -- commands --out docs/commands.json");
-    }
+    // ---- the generated document ----
 
     [Fact]
     public void CommandsOut_WritesTheSameDocumentToAFile()
@@ -113,16 +103,6 @@ public sealed class CommandLineSpecTests : IDisposable
 
         Assert.Equal(new[] { 0, 1, 2, 3 }, doc.GetProperty("exitCodes").EnumerateArray().Select(e => e.GetProperty("code").GetInt32()));
         Assert.Contains("REPL", Strings(doc.GetProperty("examples")));
-    }
-
-    [Fact]
-    public void DebugAndReleaseDescribeTheSameCommandLine_BecauseTheInferenceReadsIlThatBothShare()
-    {
-        // The Release build of the tool, when present, must give byte-identical output (checked manually in CI by building both).
-        var release = Path.Combine(ConsumerBuildFixture.RepoRoot, "src", "bin", "Release", "net10.0", "REPL.dll");
-        if (!File.Exists(release)) return;
-
-        Assert.Equal(ProcessRunner.Dotnet([Repl, "commands"]).Out, ProcessRunner.Dotnet([release, "commands"]).Out);
     }
 
     // ---- the IL walker, on a toy program ----

@@ -58,7 +58,7 @@ Every producer must use the codec (`Encodings.Encode`/`EncodeList`) rather than 
   without suggestions the whole value is typed at one prompt and validated by the codec.
 - **Rules**: `REPL0304` an encoding that does not parse; `REPL0305` an encoding on an input that is not a string. A *project* rule can require
   every string input to declare one (REPL applies `SELF001`/`SELF002` to itself: `spec/repl.rules.json`).
-- **Command line**: a field behind a Mono.Options option carries `[Encoding]`, and `REPL commands` reports it (`docs/commands.json`).
+- **Command line**: a field behind a Mono.Options option carries `[Encoding]`, and `REPL commands` reports it (`commands.md`).
 
 ## Not covered
 
