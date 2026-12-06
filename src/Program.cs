@@ -22,6 +22,8 @@ class Program
     static string? outPath;
     static string? ns;
     static string? references;
+    static readonly List<string> fromEndpoints = new();
+    static readonly List<string> toEndpoints = new();
     static string? emit;
     static string? historyFile;
 
@@ -140,6 +142,41 @@ class Program
         return 0;
     }
 
+    // inspect flows | inspect flow show|add|update|remove NAME — edits go to the grammar file (or --out).
+    static int FlowCommand(string[] args)
+    {
+        var (verb, name) = (args[0], args.Skip(1).FirstOrDefault());
+        if (verb == "flows" || verb == "flow" && args.Length > 1 && args[1] == "show")
+            return ShowFlows(verb == "flows" ? null : args.Skip(2).FirstOrDefault());
+        if (verb != "flow" || args.Length < 3 || args[1] is not ("add" or "update" or "remove"))
+            return Fail("usage: inspect flows | inspect flow show NAME | inspect flow add|update NAME --from X --to Y | inspect flow remove NAME");
+        if (string.IsNullOrEmpty(grammar) || !File.Exists(grammar)) return Fail("flow edits change the grammar file; pass an existing --grammar <file>.");
+        var text = File.ReadAllText(grammar);
+        var flow = args[2];
+        var edit = args[1] switch
+        {
+            "add" => FlowEditor.Add(text, flow, fromEndpoints, toEndpoints),
+            "update" => FlowEditor.Update(text, flow, fromEndpoints, toEndpoints),
+            _ => FlowEditor.Remove(text, flow),
+        };
+        edit.Errors.ToList().ForEach(e => Console.Error.WriteLine($"REPL : error REPL0500: {e}"));
+        if (!edit.Ok) return 1;
+        File.WriteAllText(string.IsNullOrEmpty(outPath) ? grammar : outPath, edit.Text);
+        edit.Messages.ToList().ForEach(Console.WriteLine);
+        Console.WriteLine($"REPL inspect: flow '{flow}' {args[1] switch { "add" => "added", "update" => "updated", _ => "removed" }}.");
+        return 0;
+    }
+
+    static int ShowFlows(string? name)
+    {
+        var spec = !string.IsNullOrEmpty(grammar) && File.Exists(grammar) ? GrammarGraphBuilder.Build(GrammaticalFile.Deserialize(File.ReadAllText(grammar))) : null;
+        var actual = !string.IsNullOrEmpty(assembly) ? ReflectGraph() : null;
+        if (spec is null && actual is null) return Fail("pass --grammar <file> and/or --assembly <dll>.");
+        var lines = name is null ? FlowEditor.List(spec ?? actual!) : FlowEditor.Show(spec ?? actual!, name, spec is null ? null : actual);
+        lines.ToList().ForEach(Console.WriteLine);
+        return name is not null && lines.Count == 1 && lines[0].StartsWith("unknown flow") ? 1 : 0;
+    }
+
     static int Fail(string message)
     {
         Console.Error.WriteLine(message);
@@ -237,6 +274,8 @@ class Program
             { "assembly|a=", "Path to the compiled assembly.", v => assembly = v },
             { "out|o=", "Output path (file or directory).", v => outPath = v },
             { "references|r=", "Semicolon-separated extra dependency assemblies (with --assembly).", v => references = v },
+            { "from=", "With `inspect flow add|update`: a flow head, `Type` or `Type.Verb` (repeatable).", v => fromEndpoints.Add(v) },
+            { "to=", "With `inspect flow add|update`: a flow tail, `Type` or `Type.Verb` (repeatable).", v => toEndpoints.Add(v) },
             { "emit=", "With generate: comma-separated parts to emit: types, catalog, dispatcher (default all).", v => emit = v },
             { "history=", "With interactive: file that persists command history.", v => historyFile = v },
             { "namespace|n=", "Only include [Node] types in this namespace (with --assembly).", v => ns = v },
@@ -264,7 +303,7 @@ class Program
             case "interactive":
                 return InteractiveCommand();
             case "inspect":
-                return InspectCommand();
+                return leftover.Count > 1 ? FlowCommand(leftover.Skip(1).ToArray()) : InspectCommand();
             case null:
                 Console.WriteLine($"REPL {Version()} — read, evaluate, print, loop.");
                 Console.WriteLine("Usage: REPL <grammar|diff|generate|validate|interactive|inspect> [options]");

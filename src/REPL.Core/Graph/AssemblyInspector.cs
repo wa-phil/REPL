@@ -24,7 +24,7 @@ public sealed class AssemblyInspector : IDisposable
     {
         var full = Path.GetFullPath(assemblyPath);
         // Later entries win on a file-name clash: the host runtime beats the neighbours, the subject beats all.
-        var paths = (references ?? []).Where(File.Exists)
+        var paths = (references ?? []).Prepend(typeof(REPL.Attributes.NodeAttribute).Assembly.Location).Where(File.Exists)
             .Concat(Directory.GetFiles(Path.GetDirectoryName(full)!, "*.dll"))
             .Concat(Directory.GetFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll"))
             .Append(full)
